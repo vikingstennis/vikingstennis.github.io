@@ -62,7 +62,7 @@ export function scheduleMarkup(matches,now=new Date()){
  }
  const row=(match,group,kind)=>rowMarkup(match).replace('<details ',`<details data-schedule-group="${e(group)}" data-schedule-kind="${kind}" `);
  const sections=[...months].map(([month,rows])=>`<h3 class="schedule-month" data-schedule-heading="${e(month)}">${e(matchFmt(rows[0].date,{month:'long'}).toUpperCase())}</h3>`+rows.map(match=>row(match,month,upcoming.has(match)?'upcoming':'other')).join('')).join('');
- const allButton='<button type="button" class="schedule-more" data-schedule-more aria-expanded="false" hidden>Show all matches</button>';
+ const allButton='<button type="button" class="schedule-more" data-schedule-more aria-controls="match-list" aria-expanded="false" hidden>Show all matches</button>';
  const playedRows=played.length?`<h3 class="schedule-month" data-schedule-heading="played">Played</h3><button type="button" class="schedule-more" data-schedule-played aria-expanded="false" hidden>Played</button>${played.map(match=>row(match,'played','played')).join('')}`:'';
  return sections+allButton+playedRows;
 }

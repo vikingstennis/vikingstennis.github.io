@@ -48,6 +48,9 @@ function animateMenu(details,want){
 
 function setExpanded(details,want){
  if(details.classList.contains('season-calendar')){details.open=want;return;}
+ // iPhone WebKit can lose a repeated tap while a calendar menu's WAAPI exit settles.
+ // Keep this small menu immediate on touch; the enclosing match card still animates.
+ if(details.classList.contains('calendar-disclosure')&&matchMedia('(pointer: coarse)').matches){finishInstant(details,want);return;}
  if(!supportsMotion()){details.open=want;return;}
  const state=stateFor(details);
  if(state.targetOpen===want&&(state.animation||details.open===want))return;
