@@ -10,7 +10,9 @@ const headers={
 const maxBytes=512000,maxRows=300,maxCell=3000;
 const dateOK=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;};
 const stampOK=s=>!s||(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(s)&&Number.isFinite(Date.parse(s)));
-const safe=s=>typeof s==='string'&&s.length<=maxCell&&!/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/u.test(s)&&!/^(?:[=+\-@]|javascript:|data:)/i.test(s.trim());
+// Every sheet string is HTML-escaped or URL-encoded when rendered (match-markup.mjs), so text that merely starts with = + - @ is harmless.
+// Still refuse hidden characters, oversized cells and script-like prefixes.
+const safe=s=>typeof s==='string'&&s.length<=maxCell&&!/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/u.test(s)&&!/^(?:javascript:|data:)/i.test(s.trim());
 const small=(s,n)=>safe(s)&&s.length<=n;
 const score=s=>/^\d{1,2}$/.test(s)&&Number(s)<=20;
 const key=s=>/^20\d{2}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s)&&s.length<=80;
@@ -42,20 +44,27 @@ export function parseCSV(text){
  if(rows.length>maxRows+1)throw new Error('Too many rows');
  return rows;
 }
-export function csvObjects(text,kind){
+export function csvObjects(text,kind,stats){
  const rows=parseCSV(text),head=rows.shift()?.map((x,i)=>i===0?x.replace(/^\uFEFF/,'').trim():x.trim());
  if(!head||new Set(head).size!==head.length||!headers[kind]?.every(x=>head.includes(x)))throw new Error('Missing CSV columns');
  const out=[];
  for(const row of rows){
-  if(row.length!==head.length||row.every(x=>!x))continue;
-  if(row.some(x=>!safe(x.trim())))continue;
+  if(row.every(x=>!x))continue;
+  if(row.length!==head.length||row.some(x=>!safe(x.trim()))){if(stats)stats.skipped++;continue;}
   out.push(Object.fromEntries(head.map((h,i)=>[h,row[i].trim()])));
  }
  return out;
 }
-function unique(rows,makeKey){
- const seen=new Map(),bad=new Set();
- for(const row of rows){const k=makeKey(row);if(bad.has(k))continue;if(seen.has(k)){seen.delete(k);bad.add(k);}else seen.set(k,row);}
+const stampMs=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?t:0;};
+// A repeated key keeps ONE row: the newest last_updated, otherwise the LAST row in the file.
+function unique(rows,makeKey,stampOf,stats){
+ const seen=new Map();
+ for(const row of rows){
+  const k=makeKey(row),prev=seen.get(k);
+  if(prev===undefined){seen.set(k,row);continue;}
+  if(stats){stats.duplicates++;if(stats.duplicateKeys.length<10)stats.duplicateKeys.push(k);}
+  if(stampMs(stampOf(row))>=stampMs(stampOf(prev)))seen.set(k,row);
+ }
  return [...seen.values()];
 }
 function fixture(row){
@@ -74,12 +83,24 @@ function line(row,fixtureIDs){
  if(!key(row.match_id)||!fixtureIDs.has(row.match_id)||!['boys','girls'].includes(row.team)||!['singles','doubles'].includes(row.line_type)||!/^\d+$/.test(row.line_number)||Number(row.line_number)<1||Number(row.line_number)>(row.line_type==='singles'?6:3)||!/^\d{1,2}[-–]\d{1,2}(?:,\s*\d{1,2}[-–]\d{1,2}){1,2}$/.test(row.set_scores)||!['W','L'].includes(row.result)||!['TRUE','FALSE',''].includes(row.approved))return null;
  return row;
 }
-export function buildSheetMatches(csv){
- const fixtureRows=unique(csvObjects(csv.fixtures,'fixtures').map(fixture).filter(Boolean),x=>x.matchId);
+const blankStats=()=>({rows:0,invalid:0,duplicates:0,duplicateKeys:[],skipped:0});
+export function buildSheetMatches(csv,report){
+ const info={fixtures:blankStats(),results:blankStats(),lines:blankStats()};
+ const fixtureObjects=csvObjects(csv.fixtures,'fixtures',info.fixtures);
+ const fixtureValid=fixtureObjects.map(fixture).filter(Boolean);
+ info.fixtures.rows=fixtureObjects.length;info.fixtures.invalid=fixtureObjects.length-fixtureValid.length;
+ const fixtureRows=unique(fixtureValid,x=>x.matchId,x=>x.lastModified,info.fixtures);
  if(!fixtureRows.length)throw new Error('No valid fixtures');
  const ids=new Set(fixtureRows.map(x=>x.matchId));
- const results=unique(csvObjects(csv.results,'results').filter(x=>result(x,ids)),x=>x.match_id+'|'+x.team);
- const lines=unique(csvObjects(csv.lines,'lines').filter(x=>line(x,ids)),x=>x.match_id+'|'+x.team+'|'+x.line_type+'|'+x.line_number);
+ const resultObjects=csvObjects(csv.results,'results',info.results);
+ const resultValid=resultObjects.filter(x=>result(x,ids));
+ info.results.rows=resultObjects.length;info.results.invalid=resultObjects.length-resultValid.length;
+ const results=unique(resultValid,x=>x.match_id+'|'+x.team,x=>x.last_updated,info.results);
+ const lineObjects=csvObjects(csv.lines,'lines',info.lines);
+ const lineValid=lineObjects.filter(x=>line(x,ids));
+ info.lines.rows=lineObjects.length;info.lines.invalid=lineObjects.length-lineValid.length;
+ const lines=unique(lineValid,x=>x.match_id+'|'+x.team+'|'+x.line_type+'|'+x.line_number,()=>'',info.lines);
+ if(report)Object.assign(report,info);
  return ['boys','girls'].flatMap(team=>fixtureRows.map(base=>{
   const m={...base,team},approvedResults={};
   for(const t of ['boys','girls']){
@@ -103,17 +124,113 @@ export function configuredURLs(urls){
   try{return new URL(value).protocol==='https:';}catch{return false;}
  });
 }
-export async function loadSheetMatches(urls,fetcher=fetch){
- if(!configuredURLs(urls))return null;
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3000);
- try{
-  const entries=await Promise.all(['fixtures','results','lines'].map(async kind=>{
-   if(!urls[kind].trim())return [kind,headers[kind].join(',')+'\n'];
-   const response=await fetcher(urls[kind],{mode:'cors',signal:controller.signal,cache:'no-store'});
-   if(!response.ok)throw new Error('CSV request failed');
-   const text=await response.text();if(text.length>maxBytes)throw new Error('CSV too large');
-   return [kind,text];
-  }));
-  return buildSheetMatches(Object.fromEntries(entries));
- }catch{return null;}finally{clearTimeout(timer);}
+
+// ---- Loading: per-tab fetch, last-good copy, never go backwards -------------------------------------------
+const KINDS=['fixtures','results','lines'];
+const storeKey=kind=>`nwtennis.sheet.v1.${kind}`;
+const emptyCSV=kind=>headers[kind].join(',')+'\n';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+// Order-independent fingerprint of a tab's rows, and the newest last_updated in it (0 when the tab has none).
+const fingerprint=rows=>JSON.stringify(rows.map(r=>JSON.stringify(Object.entries(r).sort(([a],[b])=>a<b?-1:1))).sort());
+const newestStamp=rows=>rows.reduce((max,r)=>Math.max(max,stampMs(r.last_updated)),0);
+const describe=(kind,text)=>{const rows=csvObjects(text,kind);return {text,sig:fingerprint(rows),stamp:newestStamp(rows)};};
+
+// Decide whether a freshly fetched copy of one tab replaces the accepted one.
+//  - nothing accepted yet: take it; same content: nothing to do
+//  - strictly newer last_updated: take it at once
+//  - anything else that differs (older, equal or no timestamps): only after two consecutive identical fetches
+export function decideTab(prev,fresh,pending){
+ if(!prev)return {accept:true,pending:null};
+ if(prev.sig===fresh.sig)return {accept:false,same:true,pending:null};
+ if(fresh.stamp>prev.stamp)return {accept:true,pending:null};
+ const count=pending&&pending.sig===fresh.sig?pending.count+1:1;
+ return count>=2?{accept:true,pending:null}:{accept:false,pending:{sig:fresh.sig,count}};
+}
+
+export function browserStorage(){
+ try{const s=globalThis.localStorage,probe='nwtennis.sheet.v1.probe';s.setItem(probe,'1');s.removeItem(probe);return s;}catch{return null;}
+}
+
+export function createSheetLoader(urls,{fetcher=globalThis.fetch,storage=null,timeoutMs=10000,retryDelayMs=800,onReport=null}={}){
+ const accepted={},pending={};
+ let hydrated=false;
+ const store=(op,...args)=>{try{return storage?.[op](...args)??null;}catch{return null;}};
+ function hydrate(){
+  if(hydrated)return;hydrated=true;
+  for(const kind of KINDS){
+   const raw=store('getItem',storeKey(kind));
+   if(!raw)continue;
+   try{const saved=JSON.parse(raw);if(typeof saved?.text==='string')accepted[kind]=describe(kind,saved.text);}catch{/* ignore a corrupted copy */}
+  }
+ }
+ const textsFrom=set=>Object.fromEntries(KINDS.map(kind=>[kind,set[kind]?.text??emptyCSV(kind)]));
+ async function fetchText(url){
+  let lastError;
+  for(let attempt=0;attempt<2;attempt++){
+   if(attempt)await sleep(retryDelayMs);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+   try{
+    const response=await fetcher(url,{mode:'cors',signal:controller.signal,cache:'no-store'});
+    if(!response.ok){const error=new Error('CSV request failed');error.retry=response.status>=500;throw error;}
+    const text=await response.text();
+    if(text.length>maxBytes){const error=new Error('CSV too large');error.retry=false;throw error;}
+    return text;
+   }catch(error){lastError=error;if(error?.retry===false)break;}
+   finally{clearTimeout(timer);}
+  }
+  throw lastError;
+ }
+ return {
+  // Matches built from the saved last-good copy (synchronous), or null when there is none.
+  cached(){
+   hydrate();
+   if(!accepted.fixtures)return null;
+   try{return buildSheetMatches(textsFrom(accepted));}catch{return null;}
+  },
+  async load(){
+   try{
+    if(!configuredURLs(urls)||typeof fetcher!=='function')return null;
+    hydrate();
+    const report={sources:{}};
+    const active=KINDS.filter(kind=>typeof urls[kind]==='string'&&urls[kind].trim());
+    const settled=await Promise.allSettled(active.map(kind=>fetchText(urls[kind].trim())));
+    const next={...accepted};
+    active.forEach((kind,i)=>{
+     const outcome=settled[i];
+     let fresh=null;
+     if(outcome.status==='fulfilled'){try{fresh=describe(kind,outcome.value);}catch{fresh=null;}}
+     if(!fresh){report.sources[kind]=accepted[kind]?'last-good (fetch failed or invalid)':'none (fetch failed or invalid)';return;}
+     const decision=decideTab(accepted[kind],fresh,pending[kind]);
+     pending[kind]=decision.pending;
+     if(decision.accept){next[kind]=fresh;report.sources[kind]='network';}
+     else report.sources[kind]=decision.same?'network (unchanged)':'last-good (waiting for a second matching fetch)';
+    });
+    let matches=null;
+    if(next.fixtures){
+     try{matches=buildSheetMatches(textsFrom(next),report);
+      for(const kind of KINDS){
+       if(next[kind]&&next[kind]!==accepted[kind]){accepted[kind]=next[kind];store('setItem',storeKey(kind),JSON.stringify({text:next[kind].text,at:Date.now()}));}
+      }
+     }catch{
+      report.rejected='new data did not validate; kept last-good';
+      if(accepted.fixtures){try{matches=buildSheetMatches(textsFrom(accepted),report);}catch{matches=null;}}
+     }
+    }
+    try{onReport?.(report);}catch{/* diagnostics must never break the page */}
+    return matches;
+   }catch{return null;}
+  }
+ };
+}
+
+export function reportToConsole(report,debug=false){
+ const tabs=KINDS.map(kind=>({kind,...report[kind],source:report.sources?.[kind]}));
+ const trouble=tabs.some(t=>t.invalid||t.skipped||t.duplicates||/last-good|none/.test(t.source||''))||report.rejected;
+ if(debug)console.info('[sheet]',Object.fromEntries(tabs.map(t=>[t.kind,t.source??'not fetched'])));
+ if(trouble)console.warn('[sheet] '+tabs.map(t=>`${t.kind}: ${t.invalid??0} invalid, ${t.skipped??0} skipped, ${t.duplicates??0} duplicate${t.duplicateKeys?.length?' ('+t.duplicateKeys.join(', ')+')':''}, source ${t.source??'n/a'}`).join(' | ')+(report.rejected?` | ${report.rejected}`:''));
+}
+
+// Backwards-compatible one-shot loader (no saved copy between calls).
+export function loadSheetMatches(urls,fetcher=globalThis.fetch,options={}){
+ return createSheetLoader(urls,{fetcher,...options}).load();
 }

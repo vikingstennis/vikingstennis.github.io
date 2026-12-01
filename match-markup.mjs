@@ -1,4 +1,4 @@
-import {sharedMatchLabel,escapeHTML as e} from './model.mjs';
+import {sharedMatchLabel,escapeHTML as e,scheduleOrder,upcomingMatches} from './model.mjs';
 import {approvedResult,defaultLineupLimits,resultCounts,validateMatchResult} from './match-result.mjs';
 import {directionsURL,fixtureFile,fixtureDownload,googleCalendarURL} from './calendar.mjs';
 const matchFmt=(date,options)=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',...options}).format(new Date(date.slice(0,10)+'T12:00:00Z'));
@@ -42,4 +42,47 @@ export function rowMarkup(match){
  const state=teamStates?`<span class="team-final-states">${teamStates}</span>`:result?`<span class="match-final-state"><strong>FINAL ${result.teamScore}–${result.opponentScore}</strong><span class="result-chip ${outcome==='W'?'win':'loss'}">${outcome}</span></span>`:final?'<span class="match-state-chip">FINAL</span>':changed?`<span class="match-state-chip">${e(match.status==='cancelled'?'CANCELED':match.status.toUpperCase())}</span>`:'';
  const detail=teamStates?sharedResults(match):result?finalDetails(match,result):final?'<div class="match-recap"><h4>Results</h4><p>Results are not available yet.</p></div>':changed?changedDetails(match):upcomingDetails(match);
  return `<details class="match-card match-${e(match.status)}" data-match-key="${e(matchKey)}"><summary class="match-card-summary"><span class="match-date-chip"><span>${e(matchFmt(match.date,{month:'short'}).toUpperCase())}</span><strong>${e(matchFmt(match.date,{day:'2-digit'}))}</strong></span><span class="match-card-title"><span class="match-opponent-name">${e(match.opponent)}</span><span class="match-card-meta"><span class="match-venue-chip">${e(match.venue)}</span>${match.matchType==='district'?'<span class="match-verification is-district">District</span>':''}${!final&&!changed&&match.timeStatus==='confirmed'&&match.locationStatus==='confirmed'?`<span class="match-verification is-confirmed">${checkIcon}Confirmed</span>`:''}${result||teamStates?state:''}</span></span><span class="match-card-end">${result||teamStates?'':state}<span class="match-expand-icon">${chevronIcon}</span></span></summary><div class="match-panel"><div class="match-panel-inner">${detail}</div></div></details>`;
+}
+
+/* One markup path for pre-rendered HTML and Sheet refreshes. No rows are
+   hidden in the generated HTML: the browser progressively enhances it. */
+export function scheduleMarkup(matches,now=new Date()){
+ const ordered=scheduleOrder(matches);
+ const upcoming=new Set(upcomingMatches(ordered,ordered[0]?.team,now));
+ const hasResults=ordered.some(match=>approvedResult(match)||['boys','girls'].some(team=>match.teamResults?.[team]?.approved===true));
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+ const played=hasResults?ordered.filter(match=>match.status==='final'||(match.status==='scheduled'&&match.date.slice(0,10)<today)):[];
+ const playedSet=new Set(played);
+ const months=new Map();
+ for(const match of ordered){
+  if(playedSet.has(match))continue;
+  const month=match.date.slice(0,7);
+  if(!months.has(month))months.set(month,[]);
+  months.get(month).push(match);
+ }
+ const row=(match,group,kind)=>rowMarkup(match).replace('<details ',`<details data-schedule-group="${e(group)}" data-schedule-kind="${kind}" `);
+ const sections=[...months].map(([month,rows])=>`<h3 class="schedule-month" data-schedule-heading="${e(month)}">${e(matchFmt(rows[0].date,{month:'long'}).toUpperCase())}</h3>`+rows.map(match=>row(match,month,upcoming.has(match)?'upcoming':'other')).join('')).join('');
+ const allButton='<button type="button" class="schedule-more" data-schedule-more aria-expanded="false" hidden>Show all matches</button>';
+ const playedRows=played.length?`<h3 class="schedule-month" data-schedule-heading="played">Played</h3><button type="button" class="schedule-more" data-schedule-played aria-expanded="false" hidden>Played</button>${played.map(match=>row(match,'played','played')).join('')}`:'';
+ return sections+allButton+playedRows;
+}
+
+/* Recaps use approved result data only. Shared fixtures may carry both teams
+   on each record, so deduplicate by fixture and team before rendering. */
+export function recapMarkup(matches,showScores){
+ if(!showScores)return '';
+ const seen=new Set(),entries=[];
+ for(const match of scheduleOrder(matches).reverse()){
+  if(match.status!=='final')continue;
+  const results=match.teamResults?Object.entries(match.teamResults):[[match.team,approvedResult(match)]];
+  for(const [team,result] of results){
+   if(!['boys','girls'].includes(team)||result?.approved!==true)continue;
+   const key=JSON.stringify([match.matchId??[match.date,match.opponent,match.venue],team]);
+   if(seen.has(key))continue;
+   seen.add(key);
+   const label=team==='boys'?'BOYS TENNIS':'GIRLS TENNIS';
+   entries.push(`<article class="recap-entry"><p class="recap-date">${e(matchFmt(match.date,{month:'short',day:'numeric'}))} · ${label}</p><h3>${e(match.opponent)}</h3><p class="recap-score">FINAL ${result.teamScore}–${result.opponentScore}</p>${result.recap?.trim()?`<p class="recap-text">${e(result.recap)}</p>`:''}</article>`);
+  }
+ }
+ return entries.join('');
 }

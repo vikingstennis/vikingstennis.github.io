@@ -2,12 +2,12 @@ import { seasonMatches, schedulesIdentical } from './schedule.mjs';
 import { calendarPlatform, SEASON_FEED } from './calendar.mjs';
 import { players } from './players.mjs';
 import { nextMatch, sharedMatchLabel, matchDetails, tickerMarkup, escapeHTML as e, scheduleOrder } from './model.mjs';
-import {nextMarkup,rowMarkup} from './match-markup.mjs';
+import {nextMarkup,scheduleMarkup,recapMarkup} from './match-markup.mjs';
 import {initScrollEffects} from './scroll-effects.mjs';
 import {initTickerMotion} from './ticker-motion.mjs';
 import {initDetailsMotion} from './details-motion.mjs';
 import {SHEET_CSV_URLS} from './sheet-config.mjs';
-import {configuredURLs,loadSheetMatches} from './sheet-data.mjs';
+import {configuredURLs,createSheetLoader,browserStorage,reportToConsole} from './sheet-data.mjs';
 import {createSheetRefresh} from './sheet-refresh.mjs';
 import {SHOW_SCORES} from './approval-runtime.mjs';
 const KEY='northwest-tennis-2027-v2';
@@ -15,29 +15,135 @@ const PUBLIC=true;
 const defaults={matches:seasonMatches};
 let data=structuredClone(defaults),rosterTeam='boys',scheduleTeam='boys';
 
+const debug=new URLSearchParams(location.search).get('debug')==='1';
+// Show the saved last-good copy first. In the public build with none, leave the pre-rendered match HTML alone instead of rewriting it (the private preview has empty containers, so it always renders).
+const sheetLoader=configuredURLs(SHEET_CSV_URLS)?createSheetLoader(SHEET_CSV_URLS,{storage:browserStorage(),onReport:report=>reportToConsole(report,debug)}):null;
+const cachedMatches=PUBLIC?(sheetLoader?.cached()??null):null;
+let keepStaticMatches=PUBLIC&&!cachedMatches;
+function prepareMatches(matches){
+ if(SHOW_SCORES)return matches;
+ return matches.map(match=>{const {teamResults,result,...fixture}=match;return fixture.status==='final'?{...fixture,status:'scheduled'}:fixture;});
+}
+data.matches=prepareMatches(cachedMatches??data.matches);
 const fmt=(date,options)=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',...options}).format(new Date(/^\d{4}-\d{2}-\d{2}$/.test(date)?date+'T12:00:00Z':date));
 
 function render({updateRoster=true}={}){
  const shared=schedulesIdentical(data.matches);
  document.querySelector('#schedule-tabs').hidden=shared;
- document.querySelector('#schedule-shared-label').hidden=!shared;
+
 
  document.querySelectorAll('[data-schedule-team]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scheduleTeam===scheduleTeam));
  document.querySelectorAll('[data-roster-team]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.rosterTeam===rosterTeam));
  const next=nextMatch(data.matches,shared?'boys':scheduleTeam);
- document.querySelector('#next-match').innerHTML=nextMarkup(next,data.matches);
- const rows=scheduleOrder(data.matches.filter(m=>m.team===(shared?'boys':scheduleTeam)));
- document.querySelector('#match-list').innerHTML=rows.map(rowMarkup).join('');
- document.querySelector('.ticker-track').innerHTML=tickerMarkup(data.matches);
- document.querySelector('.ticker-announcement').textContent=[...document.querySelectorAll('.ticker-group:first-child span')].map(item=>item.textContent).join(' · ');
+ const rows=data.matches.filter(m=>m.team===(shared?'boys':scheduleTeam));
+ if(!keepStaticMatches){
+  document.querySelector('#next-match').innerHTML=nextMarkup(next,data.matches);
+  document.querySelector('#match-list').innerHTML=scheduleMarkup(rows);
+  document.querySelector('.ticker-track').innerHTML=tickerMarkup(data.matches);
+  document.querySelector('.ticker-announcement').textContent=[...document.querySelectorAll('.ticker-group:first-child span')].map(item=>item.textContent).join(' · ');
+ }
+ updateScheduleVisibility();
+ renderRecaps();
  document.querySelector('#team-name').textContent=rosterTeam==='boys'?'Vikings':'Lady Vikings';
- if(updateRoster)document.querySelector('#player-list').innerHTML=players.filter(p=>p.team===rosterTeam).map(p=>`<article class="player-card reveal"><div class="player-photo"><span class="player-placeholder" aria-hidden="true">${p.initials}</span>${p.image?`<picture><source srcset="${e(p.image.replace(/\.jpg$/,'.webp'))}" type="image/webp"><img class="athlete-image" src="${e(p.image)}" width="${p.width??1200}" height="${p.height??800}" loading="lazy" alt="${e(p.name)} playing tennis" style="object-position:${e(p.focus)}"></picture>`:''}<span class="pill">${p.captain?'TEAM CAPTAIN':'VARSITY'}</span></div><div class="player-info"><div><h3>${e(p.name.toUpperCase())}</h3><p>${rosterTeam==='boys'?'BOYS TENNIS':'GIRLS TENNIS'}</p></div></div></article>`).join('');
+ if(updateRoster)document.querySelector('#player-list').innerHTML=players.filter(p=>p.team===rosterTeam).sort((first,second)=>Number(second.captain)-Number(first.captain)).map(p=>`<article class="player-card reveal"><div class="player-photo"><span class="player-placeholder" aria-hidden="true">${p.initials}</span>${p.image?`<picture><source srcset="${e(p.image.replace(/\.jpg$/,'.webp'))}" type="image/webp"><img class="athlete-image" src="${e(p.image)}" width="${p.width??1200}" height="${p.height??800}" loading="lazy" alt="${e(p.name)} playing tennis" style="object-position:${e(p.focus)}"></picture>`:''}<span class="pill">${p.captain?'TEAM CAPTAIN':'VARSITY'}</span></div><div class="player-info"><div><h3>${e(p.name.toUpperCase())}</h3><p>${rosterTeam==='boys'?'BOYS TENNIS':'GIRLS TENNIS'}</p></div></div></article>`).join('');
+ if(updateRoster){
+  const roster=document.querySelector('#player-list');
+  roster.setAttribute('aria-label',rosterTeam==='boys'?'Boys tennis roster':'Girls tennis roster');
+  roster.scrollLeft=0;
+ }
  const appleOnly=calendarPlatform(navigator.userAgent,navigator.userAgentData?.platform??navigator.platform??'')==='google';
  document.querySelectorAll('[data-calendar-apple]').forEach(link=>link.hidden=appleOnly);
  if(updateRoster)document.querySelectorAll('.athlete-image').forEach(img=>img.addEventListener('error',()=>{img.hidden=true;},{once:true}));
  observe();
  window.dispatchEvent(new Event('northwest:layout'));
 }
+function renderRecaps(){
+ const section=document.querySelector('#stories .stories');
+ const list=document.querySelector('#recap-list');
+ const markup=recapMarkup(data.matches,SHOW_SCORES);
+ const visible=Boolean(markup);
+ const links=[...document.querySelectorAll('a[href="#stories"]')];
+ const focus=document.activeElement;
+ if(!visible&&(section.contains(focus)||links.includes(focus))){
+  document.querySelector('#nav a[href="#schedule"]').focus({preventScroll:true});
+ }
+ if(list.innerHTML!==markup)list.innerHTML=markup;
+ section.hidden=!visible;
+ for(const link of links){
+  link.hidden=!visible;
+  if(!visible)link.removeAttribute('aria-current');
+ }
+}
+let showAllMatches=false,showPlayedMatches=false,scheduleColumns=1;
+function scheduleColumnCount(list){return Math.max(1,getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);}
+function updateScheduleVisibility(){
+ const list=document.querySelector('#match-list');
+ const cards=[...list.querySelectorAll(':scope > .match-card')];
+ const active=cards.filter(card=>card.dataset.scheduleKind!=='played');
+ const upcoming=active.filter(card=>card.dataset.scheduleKind==='upcoming');
+ // Show a few cards in full and let the start of the next row peek out, faded,
+ // underneath. When none remain upcoming, keep changed fixtures accessible
+ // rather than displaying a completely empty schedule.
+ const base=upcoming.length?upcoming:active;
+ scheduleColumns=scheduleColumnCount(list);
+ const full=scheduleColumns>1?6:5;
+ const collapsible=base.length>full+1;
+ const preview=new Set(collapsible?base.slice(0,full):base);
+ const peek=new Set(collapsible&&!showAllMatches?base.slice(full,full+scheduleColumns):[]);
+ for(const card of cards){
+  const played=card.dataset.scheduleKind==='played';
+  const peeking=peek.has(card)&&!card.open;
+  card.hidden=!(card.open||peeking||(played?showPlayedMatches:showAllMatches||preview.has(card)));
+  card.classList.toggle('is-peek',peeking);
+  card.toggleAttribute('inert',peeking);
+  if(peeking)card.setAttribute('aria-hidden','true');else card.removeAttribute('aria-hidden');
+ }
+ const more=list.querySelector('[data-schedule-more]');
+ if(more){
+  more.hidden=active.length<=preview.size;
+  more.textContent=showAllMatches?'Show fewer matches':`Show all ${active.length} matches`;
+  more.setAttribute('aria-expanded',String(showAllMatches));
+ }
+ const played=list.querySelector('[data-schedule-played]');
+ if(played){
+  played.hidden=false;
+  played.setAttribute('aria-expanded',String(showPlayedMatches));
+  const heading=list.querySelector('[data-schedule-heading="played"]');
+  if(heading)heading.hidden=true;
+ }
+ for(const heading of list.querySelectorAll('[data-schedule-heading]:not([data-schedule-heading="played"])')){
+  heading.hidden=!cards.some(card=>card.dataset.scheduleGroup===heading.dataset.scheduleHeading&&!card.hidden);
+ }
+}
+document.querySelector('#match-list').addEventListener('click',event=>{
+ const button=event.target instanceof Element?event.target.closest('[data-schedule-more],[data-schedule-played]'):null;
+ if(!button)return;
+ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const shown=new Set([...document.querySelectorAll('#match-list > .match-card')].filter(card=>!card.hidden&&!card.classList.contains('is-peek')));
+ if(button.hasAttribute('data-schedule-more')){
+  showAllMatches=!showAllMatches;
+  if(!showAllMatches)for(const card of document.querySelectorAll('#match-list .match-card:not([data-schedule-kind="played"])[open]'))card.open=false;
+ }else{
+  showPlayedMatches=!showPlayedMatches;
+  if(!showPlayedMatches)for(const card of document.querySelectorAll('#match-list [data-schedule-kind="played"][open]'))card.open=false;
+ }
+ updateScheduleVisibility();
+ // Newly shown cards drop in one after another.
+ if(!calm)[...document.querySelectorAll('#match-list > .match-card')].filter(card=>!card.hidden&&!shown.has(card)).forEach((card,index)=>{
+  card.style.setProperty('--i',String(Math.min(index,10)));
+  card.classList.add('is-entering');
+  card.addEventListener('animationend',()=>{card.classList.remove('is-entering');card.style.removeProperty('--i');},{once:true});
+ });
+ if(!showAllMatches&&button.hasAttribute('data-schedule-more'))button.scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'});
+ window.dispatchEvent(new Event('northwest:layout'));
+});
+let scheduleResizeFrame=0;
+window.addEventListener('resize',()=>{
+ cancelAnimationFrame(scheduleResizeFrame);
+ scheduleResizeFrame=requestAnimationFrame(()=>{
+  if(scheduleColumnCount(document.querySelector('#match-list'))!==scheduleColumns)updateScheduleVisibility();
+ });
+});
 let observer;
 function observe(){if(!observer)return;document.querySelectorAll('.reveal:not(.visible)').forEach(el=>observer.observe(el));}
 if('IntersectionObserver'in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('js-motion');observer=new IntersectionObserver(entries=>entries.forEach(x=>{if(x.isIntersecting){x.target.classList.add('visible');observer.unobserve(x.target)}}),{threshold:.08});}
@@ -51,10 +157,11 @@ initTickerMotion(document.querySelector('.ticker'));
 document.addEventListener('toggle',event=>{const card=event.target;if(!(card instanceof HTMLDetailsElement)||!card.classList.contains('match-card')||!card.open||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(const score of card.querySelectorAll('.score-number[data-score]')){const end=Number(score.dataset.score);if(!Number.isInteger(end))continue;score.textContent='0';const start=performance.now();function tick(now){if(!card.open)return;const fraction=Math.min(1,(now-start)/500);score.textContent=String(Math.round(end*(1-Math.pow(1-fraction,3))));if(fraction<1)requestAnimationFrame(tick)}requestAnimationFrame(tick)}},true);
 
 render();
+keepStaticMatches=false;
 initScrollEffects();
 initDetailsMotion();
 function applySheetMatches(matches){
- if(!SHOW_SCORES)matches=matches.map(match=>{const {teamResults,result,...fixture}=match;return fixture.status==='final'?{...fixture,status:'scheduled'}:fixture;});
+ matches=prepareMatches(matches);
  const list=document.querySelector('#match-list');
  const opened=new Set([...list.querySelectorAll('.match-card[open]')].map(card=>card.dataset.matchKey));
  const selected=new Map([...list.querySelectorAll('.match-card')].map(card=>[
@@ -68,12 +175,18 @@ function applySheetMatches(matches){
   if(opened.has(card.dataset.matchKey))card.open=true;
   const team=selected.get(card.dataset.matchKey);
   if(team)card.querySelector(`[data-result-team="${team}"]`)?.click();
-  if(card.dataset.matchKey===focused)card.querySelector('summary')?.focus({preventScroll:true});
+  if(card.dataset.matchKey===focused){
+   if(card.dataset.scheduleKind==='played')showPlayedMatches=true;
+   else if(card.hidden)showAllMatches=true;
+  }
  }
+ updateScheduleVisibility();
+ if(focused)[...list.querySelectorAll('.match-card')].find(card=>card.dataset.matchKey===focused)?.querySelector('summary')?.focus({preventScroll:true});
  requestAnimationFrame(()=>{list.style.minHeight='';});
 }
-if(configuredURLs(SHEET_CSV_URLS)){
- const refresh=createSheetRefresh(data.matches,()=>loadSheetMatches(SHEET_CSV_URLS),applySheetMatches);
+if(sheetLoader){
+ if(debug)console.info('[sheet] startup source:',cachedMatches?'saved last-good copy':'built-in schedule (page HTML left as is)');
+ const refresh=createSheetRefresh(data.matches,()=>sheetLoader.load(),applySheetMatches);
  const check=()=>{if(!document.hidden)void refresh.check();};
  check();
  setInterval(check,60_000);
