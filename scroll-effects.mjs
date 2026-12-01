@@ -32,7 +32,6 @@ export function initScrollEffects() {
   const y = Math.max(0, scrollY);
   const motionEnabled = !reduced.matches;
   const progress = Math.min(1, y / Math.max(1, documentHeight - viewportHeight));
-  header.classList.toggle('is-compact', motionEnabled && y > 80);
   header.style.setProperty('--scroll-progress', motionEnabled ? String(progress) : '0');
   backToTop.classList.toggle('is-visible', y > heroBottom && !footerVisible);
 
@@ -67,7 +66,13 @@ export function initScrollEffects() {
  addEventListener('northwest:layout', measure);
  reduced.addEventListener('change', () => {syncTicker();measure();});
  if ('IntersectionObserver' in window) {
-  new IntersectionObserver(([entry]) => {heroVisible = entry.isIntersecting;queue();}).observe(hero);
+  // Two ratio thresholds keep the bar steady near the end of the hero.
+  new IntersectionObserver(([entry]) => {
+   if (heroVisible && entry.intersectionRatio <= .3) heroVisible = false;
+   else if (!heroVisible && entry.intersectionRatio >= .35) heroVisible = true;
+   header.classList.toggle('is-bar', !heroVisible);
+   queue();
+  }, {threshold:[0,.3,.35,1]}).observe(hero);
   new IntersectionObserver(([entry]) => {tickerVisible = entry.isIntersecting;syncTicker();}).observe(ticker);
   new IntersectionObserver(([entry]) => {footerVisible = entry.isIntersecting;queue();}).observe(footer);
  }

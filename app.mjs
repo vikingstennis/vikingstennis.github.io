@@ -44,7 +44,6 @@ function render({updateRoster=true}={}){
  }
  updateScheduleVisibility();
  renderRecaps();
- document.querySelector('#team-name').textContent=rosterTeam==='boys'?'Vikings':'Lady Vikings';
  if(updateRoster)document.querySelector('#player-list').innerHTML=players.filter(p=>p.team===rosterTeam).sort((first,second)=>Number(second.captain)-Number(first.captain)).map(p=>`<article class="player-card reveal"><div class="player-photo"><span class="player-placeholder" aria-hidden="true">${p.initials}</span>${p.image?`<picture><source srcset="${e(p.image.replace(/\.jpg$/,'.webp'))}" type="image/webp"><img class="athlete-image" src="${e(p.image)}" width="${p.width??1200}" height="${p.height??800}" loading="lazy" alt="${e(p.name)} playing tennis" style="object-position:${e(p.focus)}"></picture>`:''}<span class="pill">${p.captain?'TEAM CAPTAIN':'VARSITY'}</span></div><div class="player-info"><div><h3>${e(p.name.toUpperCase())}</h3><p>${rosterTeam==='boys'?'BOYS TENNIS':'GIRLS TENNIS'}</p></div></div></article>`).join('');
  if(updateRoster){
   const roster=document.querySelector('#player-list');
@@ -151,6 +150,7 @@ document.querySelectorAll('[data-roster-team]').forEach(b=>b.addEventListener('c
 document.querySelectorAll('[data-schedule-team]').forEach(b=>b.addEventListener('click',()=>{scheduleTeam=b.dataset.scheduleTeam;render()}));
 document.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest('[data-result-team]'):null;if(!button)return;const group=button.closest('.shared-results');if(!group)return;for(const tab of group.querySelectorAll('[data-result-team]'))tab.setAttribute('aria-pressed',String(tab===button));for(const panel of group.querySelectorAll('[data-result-panel]'))panel.hidden=panel.dataset.resultPanel!==button.dataset.resultTeam;});
 document.querySelector('#copy-calendar-url').addEventListener('click',async event=>{try{await navigator.clipboard.writeText(SEASON_FEED);event.currentTarget.textContent='Link copied';}catch{event.currentTarget.textContent=SEASON_FEED;}});
+document.documentElement.classList.add('js-ready');
 const menu=document.querySelector('#menu'),nav=document.querySelector('#nav');menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',open);nav.classList.toggle('open',open)});nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}));
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',event=>{if(event.target===d){const r=d.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)d.close();}}));
 initTickerMotion(document.querySelector('.ticker'));
