@@ -1,6 +1,7 @@
 export function initScrollEffects() {
  const header = document.querySelector('header');
  const hero = document.querySelector('.hero');
+ const nextMatchStrip = document.querySelector('.match-strip');
  const photo = document.querySelector('.hero-photo');
  const ticker = document.querySelector('.ticker');
  const footer = document.querySelector('footer');
@@ -66,13 +67,11 @@ export function initScrollEffects() {
  addEventListener('northwest:layout', measure);
  reduced.addEventListener('change', () => {syncTicker();measure();});
  if ('IntersectionObserver' in window) {
-  // Two ratio thresholds keep the bar steady near the end of the hero.
+  new IntersectionObserver(([entry]) => {heroVisible=entry.isIntersecting;queue();}).observe(hero);
+  // The full bar appears only once Next Match has passed above the viewport.
   new IntersectionObserver(([entry]) => {
-   if (heroVisible && entry.intersectionRatio <= .3) heroVisible = false;
-   else if (!heroVisible && entry.intersectionRatio >= .35) heroVisible = true;
-   header.classList.toggle('is-bar', !heroVisible);
-   queue();
-  }, {threshold:[0,.3,.35,1]}).observe(hero);
+   header.classList.toggle('is-bar', entry.boundingClientRect.bottom <= 0);
+  }, {threshold:0}).observe(nextMatchStrip);
   new IntersectionObserver(([entry]) => {tickerVisible = entry.isIntersecting;syncTicker();}).observe(ticker);
   new IntersectionObserver(([entry]) => {footerVisible = entry.isIntersecting;queue();}).observe(footer);
  }

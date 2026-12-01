@@ -249,6 +249,10 @@ header:before{content:'';position:absolute;inset:0;background:var(--cream);box-s
 @supports(backdrop-filter:blur(10px)){header:before{background:rgb(245 243 235 / .94);backdrop-filter:blur(10px)}}
 header.is-bar{color:var(--dark)}
 header.is-bar:before{transform:none;opacity:1}
+html.js-ready header:not(.is-bar) .brand>span:last-child{display:none}
+html.js-ready header:not(.is-bar) nav,html.js-ready header:not(.is-bar) .menu{visibility:hidden;pointer-events:none}
+/* Next Match passes over the fixed layer before its backing enters. */
+.match-strip{position:relative;z-index:51}
 header .viking-mark{width:48px;height:48px}
 header .brand{font-size:23px;line-height:1;white-space:nowrap}
 header .brand small{font-size:11px;letter-spacing:.04em}
@@ -269,7 +273,19 @@ section[id]{scroll-margin-top:72px}
 #back-to-top.is-visible{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
 #back-to-top svg{width:20px;height:20px}
 #back-to-top:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-@media(max-width:700px){header{height:64px;justify-content:flex-start}header nav{top:calc(64px + env(safe-area-inset-top))}header.is-bar nav{background:var(--cream);color:var(--dark)}header:not(.is-bar) nav.open{background:var(--dark);color:var(--cream)}header .brand{font-size:18px;gap:4px}header .viking-mark{width:36px;height:36px}header .brand small{font-size:9px}header .menu{margin-left:4px;width:44px;font-size:12px;gap:0}header .menu svg{display:none}html:not(.js-ready) header nav{display:flex;flex-direction:column;gap:12px;align-items:flex-start;background:var(--dark);color:var(--cream);padding-block:8px}html:not(.js-ready) header .menu{display:none}}
+@media(max-width:700px){
+ header{height:64px;justify-content:flex-start}
+ header .brand{font-size:20px;gap:6px}
+ header .brand small{display:none}
+ header .viking-mark{width:40px;height:40px}
+ header .menu{font-size:13px;gap:8px;min-width:44px;min-height:44px}
+ header .menu svg{display:block;width:18px;height:18px;flex:none}
+ header.is-bar .menu{position:static;margin-left:auto;padding:0 4px}
+ header nav{top:calc(64px + env(safe-area-inset-top))}
+ header.is-bar nav{background:var(--cream);color:var(--dark)}
+ html:not(.js-ready) header nav{display:flex;flex-direction:column;gap:12px;align-items:flex-start;background:var(--dark);color:var(--cream);padding-block:8px}
+ html:not(.js-ready) header .menu{display:none}
+}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}header:before{transition:none}.hero-photo{transform:none!important}#back-to-top{transition:none}}
 /* Footer marks use equal visual height and centered hit areas. */
 .next-opponent .gold-text{margin-left:6px;margin-right:2px}
@@ -285,7 +301,7 @@ section[id]{scroll-margin-top:72px}
  .next-info>.match-verification{margin-top:12px}
  .next-info .match-actions{margin-top:12px}
 }
-@media(max-width:380px){header .brand{font-size:24px;gap:8px}}
+@media(max-width:380px){header .brand{font-size:19px;gap:5px}}
 @media(max-width:700px){.next-season{display:none}#next-match .eyebrow{font-size:12px;letter-spacing:.12em}}
 @media(max-width:380px){.match-strip .next-info .match-actions .calendar-disclosure,.match-strip .next-info .match-actions .calendar-disclosure>summary{width:100%}}
 /* Site footer: one clear identity block, three destinations, then the legal line.
