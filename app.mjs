@@ -164,9 +164,10 @@ document.querySelector('#match-list').addEventListener('click',async event=>{
   if(navigator.share&&matchMedia('(pointer: coarse)').matches){await navigator.share({url});return;}
   await navigator.clipboard.writeText(url);
   const status=button.nextElementSibling;
+  const label=button.querySelector('[data-share-label]');
   if(status)status.textContent='Copied';
-  button.textContent='Copied';
-  setTimeout(()=>{if(button.isConnected){button.textContent='Copy link';if(status)status.textContent='';}},2200);
+  if(label)label.textContent='Copied';
+  setTimeout(()=>{if(button.isConnected){if(label)label.textContent='Copy link';if(status)status.textContent='';}},2200);
  }catch(error){if(error?.name!=='AbortError')button.nextElementSibling.textContent='Could not copy link';}
 });
 document.querySelector('#print-schedule').addEventListener('click',()=>window.print());
