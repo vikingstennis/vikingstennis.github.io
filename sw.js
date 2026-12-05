@@ -1,6 +1,6 @@
-const VERSION='season-features-1';
-const SHELL=`nw-shell-${VERSION}`;
-const DATA=`nw-schedule-${VERSION}`;
+const SHELL='nw-shell-schedule-cards-1';
+// Preserve the last known schedule while replacing cached CSS and JavaScript.
+const DATA='nw-schedule-season-features-1';
 const ROOT=new URL('./',self.registration.scope);
 const LAST_GOOD=new URL('offline-schedule.json',ROOT);
 const FILES=['','index.html','style.css','app.mjs','model.mjs','schedule.mjs','calendar.mjs','match-markup.mjs','match-result.mjs','season-features.mjs','scroll-effects.mjs','details-motion.mjs','ticker-motion.mjs','sheet-data.mjs','sheet-refresh.mjs','sheet-config.mjs','approval-runtime.mjs','players.mjs'];

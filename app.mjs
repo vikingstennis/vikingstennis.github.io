@@ -84,16 +84,43 @@ let showAllMatches=false,showPlayedMatches=false,scheduleColumns=1;
 function revealLinkedMatch(){
  const id=decodeURIComponent(location.hash.slice(1));
  if(!id.startsWith('match-'))return;
- const card=[...document.querySelectorAll('#match-list > .match-card')].find(item=>item.id===id);
+ const team=id.startsWith('match-girls-')?'girls':'boys';
+ const shared=schedulesIdentical(data.matches);
+ if(!shared&&scheduleTeam!==team){
+  scheduleTeam=team;
+  render({updateRoster:false});
+  return;
+ }
+ const card=document.getElementById(id)??(shared?document.getElementById(id.replace(/^match-girls-/,'match-boys-')):null);
  if(!card)return;
  if(card.dataset.scheduleKind==='played')showPlayedMatches=true;
  else showAllMatches=true;
  updateScheduleVisibility();
+ for(const previous of document.querySelectorAll('.match-card.is-linked'))previous.classList.remove('is-linked');
+ if(!card.open)card.querySelector(':scope > summary').click();
  card.classList.add('is-linked');
  requestAnimationFrame(()=>card.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
 }
 window.addEventListener('hashchange',revealLinkedMatch);
 function scheduleColumnCount(list){return Math.max(1,getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);}
+// Keep the chronological DOM order while assigning each column its own vertical positions.
+function positionSchedule(){
+ const list=document.querySelector('#match-list');
+ if(!matchMedia('(min-width:1024px)').matches)return;
+ const next=[1,1];
+ let column=0;
+ for(const item of list.children){
+  if(!item.getClientRects().length)continue;
+  const card=item.classList.contains('match-card');
+  const row=card?next[column]:Math.max(...next);
+  const height=Math.ceil(item.getBoundingClientRect().height);
+  item.style.setProperty('--schedule-column',card?String(column+1):'1 / -1');
+  item.style.setProperty('--schedule-row',row+' / span '+Math.max(1,height));
+  if(card){next[column]=row+height+10;column=1-column;}
+  else{next.fill(row+height+10);column=0;}
+ }
+}
+const scheduleObserver=new ResizeObserver(positionSchedule);
 function updateScheduleVisibility(){
  const list=document.querySelector('#match-list');
  const cards=[...list.querySelectorAll(':scope > .match-card')];
@@ -132,6 +159,10 @@ function updateScheduleVisibility(){
  for(const heading of list.querySelectorAll('[data-schedule-heading]:not([data-schedule-heading="played"])')){
   heading.hidden=!cards.some(card=>card.dataset.scheduleGroup===heading.dataset.scheduleHeading&&!card.hidden);
  }
+ scheduleObserver.disconnect();
+ list.classList.add('independent-columns');
+ for(const item of list.children)scheduleObserver.observe(item);
+ positionSchedule();
 }
 document.querySelector('#match-list').addEventListener('click',event=>{
  const button=event.target instanceof Element?event.target.closest('[data-schedule-more],[data-schedule-played]'):null;
@@ -186,7 +217,25 @@ document.querySelectorAll('[data-schedule-team]').forEach(b=>b.addEventListener(
 document.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest('[data-result-team]'):null;if(!button)return;const group=button.closest('.shared-results');if(!group)return;for(const tab of group.querySelectorAll('[data-result-team]'))tab.setAttribute('aria-pressed',String(tab===button));for(const panel of group.querySelectorAll('[data-result-panel]'))panel.hidden=panel.dataset.resultPanel!==button.dataset.resultTeam;});
 document.querySelector('#copy-calendar-url').addEventListener('click',async event=>{try{await navigator.clipboard.writeText(SEASON_FEED);event.currentTarget.textContent='Link copied';}catch{event.currentTarget.textContent=SEASON_FEED;}});
 document.documentElement.classList.add('js-ready');
-const menu=document.querySelector('#menu'),nav=document.querySelector('#nav');menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',open);nav.classList.toggle('open',open)});nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}));
+const menu=document.querySelector('#menu'),nav=document.querySelector('#nav');
+const menuOpen=()=>menu.getAttribute('aria-expanded')==='true';
+function setMenu(open,restoreFocus=false){
+ menu.setAttribute('aria-expanded',String(open));
+ nav.classList.toggle('open',open);
+ if(restoreFocus)menu.focus({preventScroll:true});
+}
+menu.addEventListener('click',()=>setMenu(!menuOpen()));
+nav.addEventListener('click',event=>{if(event.target.closest('a'))setMenu(false);});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&menuOpen()){event.preventDefault();setMenu(false,true);}
+});
+document.addEventListener('pointerdown',event=>{
+ if(menuOpen()&&!menu.contains(event.target)&&!nav.contains(event.target))setMenu(false);
+});
+document.querySelector('header').addEventListener('northwest:headerstate',()=>{
+ if(menuOpen())setMenu(false,nav.contains(document.activeElement));
+});
+matchMedia('(max-width: 700px)').addEventListener('change',()=>setMenu(false));
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',event=>{if(event.target===d){const r=d.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)d.close();}}));
 initTickerMotion(document.querySelector('.ticker'));
 document.addEventListener('toggle',event=>{const card=event.target;if(!(card instanceof HTMLDetailsElement)||!card.classList.contains('match-card')||!card.open||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(const score of card.querySelectorAll('.score-number[data-score]')){const end=Number(score.dataset.score);if(!Number.isInteger(end))continue;score.textContent='0';const start=performance.now();function tick(now){if(!card.open)return;const fraction=Math.min(1,(now-start)/500);score.textContent=String(Math.round(end*(1-Math.pow(1-fraction,3))));if(fraction<1)requestAnimationFrame(tick)}requestAnimationFrame(tick)}},true);

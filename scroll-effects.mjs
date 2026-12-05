@@ -13,11 +13,12 @@ export function initScrollEffects() {
   top: 0
  })).filter(section => section.element);
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
- let heroBottom = 0, documentHeight = 0, viewportHeight = 0;
- let scheduled = false, heroVisible = true, footerVisible = false, tickerVisible = true;
+ let heroBottom = 0, stripBottom = 0, documentHeight = 0, viewportHeight = 0;
+ let scheduled = false, barShown = false, heroVisible = true, footerVisible = false, tickerVisible = true;
 
  function measure() {
   heroBottom = hero.getBoundingClientRect().bottom + scrollY;
+  stripBottom = nextMatchStrip.getBoundingClientRect().bottom + scrollY;
   documentHeight = document.documentElement.scrollHeight;
   viewportHeight = innerHeight;
   for (const section of sections) section.top = section.element.getBoundingClientRect().top + scrollY;
@@ -31,6 +32,14 @@ export function initScrollEffects() {
  function update() {
   scheduled = false;
   const y = Math.max(0, scrollY);
+  // A 24px dead band keeps tiny reverse scrolls from restarting the entrance.
+  // Wait until Next Match is clear; drop the bar before that strip re-enters.
+  const reveal = y >= stripBottom + (barShown ? 4 : 28);
+  if (reveal !== barShown) {
+   barShown = reveal;
+   header.classList.toggle('is-bar', barShown);
+   header.dispatchEvent(new Event('northwest:headerstate'));
+  }
   const motionEnabled = !reduced.matches;
   const progress = Math.min(1, y / Math.max(1, documentHeight - viewportHeight));
   header.style.setProperty('--scroll-progress', motionEnabled ? String(progress) : '0');
@@ -68,10 +77,6 @@ export function initScrollEffects() {
  reduced.addEventListener('change', () => {syncTicker();measure();});
  if ('IntersectionObserver' in window) {
   new IntersectionObserver(([entry]) => {heroVisible=entry.isIntersecting;queue();}).observe(hero);
-  // The full bar appears only once Next Match has passed above the viewport.
-  new IntersectionObserver(([entry]) => {
-   header.classList.toggle('is-bar', entry.boundingClientRect.bottom <= 0);
-  }, {threshold:0}).observe(nextMatchStrip);
   new IntersectionObserver(([entry]) => {tickerVisible = entry.isIntersecting;syncTicker();}).observe(ticker);
   new IntersectionObserver(([entry]) => {footerVisible = entry.isIntersecting;queue();}).observe(footer);
  }

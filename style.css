@@ -242,20 +242,22 @@ nav a:not(.nav-support):after{transition:transform 180ms var(--ease-ui)}
 @font-face{font-family:'Barlow Condensed Fallback';src:local('Arial');size-adjust:67.3%}
 @font-face{font-family:'DM Sans Fallback';src:local('Arial');size-adjust:103.9%}
 :root{--heading:'Barlow Condensed','Barlow Condensed Fallback',sans-serif;--body:'DM Sans','DM Sans Fallback',sans-serif}
-/* One fixed nav layer; its cream backing slides in without moving page content. */
-html{scroll-padding-top:72px}
-header{position:fixed;top:0;left:0;right:0;height:64px;z-index:50;background:transparent;color:var(--cream);padding-inline:max(4.5%,env(safe-area-inset-left)) max(4.5%,env(safe-area-inset-right));padding-top:env(safe-area-inset-top);box-sizing:content-box;isolation:isolate}
-header:before{content:'';position:absolute;inset:0;background:var(--cream);box-shadow:0 8px 24px #092a201f;transform:translateY(-105%);opacity:0;transition:transform 210ms var(--ease-enter),opacity 210ms var(--ease-enter);z-index:-1;pointer-events:none}
-@supports(backdrop-filter:blur(10px)){header:before{background:rgb(245 243 235 / .94);backdrop-filter:blur(10px)}}
-header.is-bar{color:var(--dark)}
-header.is-bar:before{transform:none;opacity:1}
-html.js-ready header:not(.is-bar) .brand>span:last-child{display:none}
-html.js-ready header:not(.is-bar) nav,html.js-ready header:not(.is-bar) .menu{visibility:hidden;pointer-events:none}
-/* Next Match passes over the fixed layer before its backing enters. */
-.match-strip{position:relative;z-index:51}
-header .viking-mark{width:48px;height:48px}
+/* The same navigation starts over the hero, then re-enters as one solid layer. */
+html{--header-row:64px;--header-safe:env(safe-area-inset-top,0px);--header-offset:0px;scroll-padding-top:calc(var(--header-offset) + var(--header-row) + var(--header-safe) + 8px)}
+html:not([data-public="true"]){--header-offset:40px}
+/* Skip the first section's empty top padding so its link lands with the bar visible. */
+html.js-ready #schedule{scroll-margin-top:-56px}
+header{position:absolute;top:var(--header-offset);left:0;right:0;height:calc(var(--header-row) + var(--header-safe));z-index:50;background:transparent;color:var(--cream);padding-inline:max(4.5%,env(safe-area-inset-left,0px)) max(4.5%,env(safe-area-inset-right,0px));padding-top:var(--header-safe);isolation:isolate}
+header:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
+header.is-bar{position:fixed;color:var(--dark);animation:headerIn 180ms var(--ease-enter) both}
+header.is-bar:before{background:var(--cream);box-shadow:0 8px 24px #092a201f}
+@keyframes headerIn{from{transform:translateY(-100%)}to{transform:none}}
+header:not(.is-bar) .brand>span:last-child{display:none}
+header:not(.is-bar) nav:not(.open){visibility:hidden;pointer-events:none}
+header .viking-mark{width:48px;height:48px;flex:none}
 header .brand{font-size:23px;line-height:1;white-space:nowrap}
 header .brand small{font-size:11px;letter-spacing:.04em}
+header nav a{white-space:nowrap}
 header .nav-support{background:var(--cream);color:var(--dark)}
 header.is-bar .nav-support{background:var(--green);color:var(--cream)}
 header nav a:not(.nav-support):after{background:currentColor}
@@ -263,30 +265,27 @@ header:after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;bac
 header.is-bar:after{opacity:1}
 /* The private preview keeps its editor strip above the fixed header. */
 html:not([data-public="true"]) .preview-bar{position:sticky;top:0;z-index:60;min-height:40px}
-html:not([data-public="true"]) header{top:40px}
 nav a[aria-current="location"]:after{transform:scaleX(1)}
 nav .nav-support[aria-current="location"]{box-shadow:inset 0 -3px var(--gold)}
-section[id]{scroll-margin-top:72px}
 .hero-photo{transform:translate3d(0,var(--hero-parallax,0px),0)}
 
-#back-to-top{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:48px;height:48px;border:0;border-radius:50%;background:var(--dark);color:var(--cream);box-shadow:0 8px 24px #092a2033;display:grid;place-items:center;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px);transition:transform 180ms ease-out,opacity 180ms ease-out,visibility 180ms}
+#back-to-top{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:45;width:48px;height:48px;border:0;border-radius:50%;background:var(--dark);color:var(--cream);box-shadow:0 8px 24px #092a2033;display:grid;place-items:center;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px);transition:transform 180ms ease-out,opacity 180ms ease-out,visibility 180ms}
 #back-to-top.is-visible{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
 #back-to-top svg{width:20px;height:20px}
 #back-to-top:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @media(max-width:700px){
- header{height:64px;justify-content:flex-start}
  header .brand{font-size:20px;gap:6px}
  header .brand small{display:none}
  header .viking-mark{width:40px;height:40px}
- header .menu{font-size:13px;gap:8px;min-width:44px;min-height:44px}
+ header .menu{font-size:13px;gap:8px;min-width:44px;min-height:44px;margin-left:auto;padding:0 8px;color:inherit}
+ header:not(.is-bar) .menu{margin-left:12px;margin-right:auto;background:var(--dark);border-radius:6px}
  header .menu svg{display:block;width:18px;height:18px;flex:none}
- header.is-bar .menu{position:static;margin-left:auto;padding:0 4px}
- header nav{top:calc(64px + env(safe-area-inset-top))}
- header.is-bar nav{background:var(--cream);color:var(--dark)}
- html:not(.js-ready) header nav{display:flex;flex-direction:column;gap:12px;align-items:flex-start;background:var(--dark);color:var(--cream);padding-block:8px}
+ header nav{top:100%;max-height:calc(100dvh - var(--header-offset) - var(--header-row) - var(--header-safe));overflow:auto;overscroll-behavior:contain;padding:12px max(6%,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(6%,env(safe-area-inset-left,0px));background:var(--cream);color:var(--dark);z-index:2}
+ header nav.open{gap:4px}
+ header nav .nav-support{padding:8px 12px}
  html:not(.js-ready) header .menu{display:none}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}header:before{transition:none}.hero-photo{transform:none!important}#back-to-top{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hero-photo{transform:none!important}#back-to-top{transition:none}}
 /* Footer marks use equal visual height and centered hit areas. */
 .next-opponent .gold-text{margin-left:6px;margin-right:2px}
 @media(max-width:700px){
@@ -647,7 +646,6 @@ header .menu{min-width:44px;min-height:44px;justify-content:center}
 
 /* The permanent #stories anchor has no height when the recap content is absent. */
 #stories .stories[hidden], a[href="#stories"][hidden] { display: none; }
-#stories { scroll-margin-top: 72px; }
 #recap-list { display: grid; gap: 16px; }
 .recap-entry { border-bottom: 1px solid var(--line); padding-block: 12px; }
 .recap-entry:last-child { border-bottom: 0; }
@@ -719,3 +717,27 @@ header .menu{min-width:44px;min-height:44px;justify-content:center}
  .print-schedule th:nth-child(1){width:12%}.print-schedule th:nth-child(2){width:25%}.print-schedule th:nth-child(3){width:17%}.print-schedule th:nth-child(4){width:14%}.print-schedule th:nth-child(5){width:32%}
  .print-schedule tr{break-inside:avoid}
 }
+
+@media screen and (min-width:1024px){
+ #match-list.independent-columns{grid-auto-rows:1px;row-gap:0}
+ #match-list.independent-columns>*{grid-column:var(--schedule-column);grid-row:var(--schedule-row);align-self:start}
+}
+#match-list .match-upcoming-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#match-list .match-place>p:nth-child(2){min-height:3.2em;margin:4px 0 0}
+#match-list .match-actions{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:6px}
+#match-list .match-actions>*{flex:0 0 auto;width:auto}
+#match-list .match-actions .match-share-row{margin:0}
+#match-list .match-share{width:100px;min-width:44px;padding-inline:3px;font-size:14px}
+@media(max-width:600px),(min-width:1024px) and (max-width:1199px){
+ #match-list .match-actions{gap:4px}
+ #match-list .match-actions :is(.directions-button,.calendar-button){gap:4px;font-size:14px;padding-inline:6px;width:auto}
+ #match-list .match-actions :is(.directions-button,.calendar-button)>svg:not(.calendar-caret){display:none}
+}
+@media(max-width:359px){#match-list .match-actions{flex-wrap:wrap}}
+
+@media(max-width:600px),(min-width:1024px) and (max-width:1199px){
+ #match-list .match-actions .calendar-caret,#match-list .match-share svg{display:none}
+ #match-list .match-share{width:66px}
+}
+
+#match-list .match-upcoming-layout>:is(.match-place,.match-actions){grid-column:1;grid-row:auto;justify-self:start}
