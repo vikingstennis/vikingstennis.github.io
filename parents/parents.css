@@ -1,0 +1,75 @@
+[data-page="parents"] .parent-hero {
+ height:auto;
+ min-height:0;
+ border-bottom:3px solid var(--gold);
+}
+[data-page="parents"] .parent-hero .hero-content {
+ display:block;
+ min-height:0;
+ padding-block:calc(var(--header-row) + var(--header-safe) + clamp(48px,8vw,104px)) clamp(46px,9vw,108px);
+}
+[data-page="parents"] .parent-hero h1 {
+ margin:12px 0 0;
+ font-size:clamp(58px,11vw,122px);
+ line-height:.96;
+}
+.parent-section h2 {margin:0 0 24px;font-size:clamp(39px,7vw,64px)}
+.parent-venues {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));
+ gap:16px;
+ padding:0;
+ margin:0;
+ list-style:none;
+}
+.parent-venue,
+.parent-copy > div {
+ position:relative;
+ min-width:0;
+ display:flex;
+ flex-direction:column;
+ align-items:flex-start;
+ gap:10px;
+ background:white;
+ border:1px solid var(--line);
+ border-radius:12px;
+ padding:clamp(16px,3vw,26px);
+}
+.parent-venue:first-child:has(.parent-home) {border-top:3px solid var(--gold)}
+.parent-venue .parent-home {color:var(--green);font-weight:700;font-size:.83rem;letter-spacing:.04em;text-transform:uppercase}
+.parent-venue h3 {font-size:clamp(24px,4vw,32px);line-height:1.05}
+.parent-venue p,
+.parent-copy p {font-size:1rem;line-height:1.55;overflow-wrap:anywhere}
+.parent-venue .directions-button {
+ display:inline-flex;
+ align-items:center;
+ gap:10px;
+ align-self:flex-start;
+ margin-top:auto;
+ min-height:44px;
+ padding:0 14px;
+}
+[data-page="parents"] header nav a[aria-current="page"]:after{transform:scaleX(1)}
+@media print {
+ [data-page="parents"] #main>.parent-hero,
+ [data-page="parents"] #main>.parent-section {display:block!important}
+ [data-page="parents"] .parent-hero,
+ [data-page="parents"] .parent-hero .hero-content,
+ [data-page="parents"] .parent-section {
+  color:#000!important;background:#fff!important;border:none!important;margin:0!important;padding:0!important;
+ }
+ [data-page="parents"] .hero .court-lines,
+ [data-page="parents"] .parent-hero:after,
+ [data-page="parents"] .directions-button{display:none!important}
+ [data-page="parents"] .parent-hero h1,
+ [data-page="parents"] .parent-hero em,
+ [data-page="parents"] .parent-hero .eyebrow{color:#000!important}
+ [data-page="parents"] .parent-hero h1{font:700 20pt/1.2 Arial,sans-serif!important;margin:4pt 0 12pt}
+ [data-page="parents"] .parent-section h2{font:700 14pt/1.2 Arial,sans-serif;margin:0 0 8pt}
+ [data-page="parents"] .parent-venues{grid-template-columns:repeat(2,minmax(0,1fr));gap:8pt}
+ [data-page="parents"] .parent-venue,
+ [data-page="parents"] .parent-copy > div{break-inside:avoid;padding:8pt;border:1px solid #ddd;gap:3pt}
+ [data-page="parents"] .parent-venue h3{font:700 11pt/1.2 Arial,sans-serif}
+ [data-page="parents"] .parent-venue p,
+ [data-page="parents"] .parent-copy p{font:10pt/1.3 Arial,sans-serif;color:#000}
+}

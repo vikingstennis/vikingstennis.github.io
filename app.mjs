@@ -11,6 +11,7 @@ import {configuredURLs,createSheetLoader,browserStorage,reportToConsole} from '.
 import {createSheetRefresh} from './sheet-refresh.mjs';
 import {SHOW_SCORES} from './approval-runtime.mjs';
 import {seasonRecord,matchDayFixture,matchSlug} from './season-features.mjs';
+import {refreshMatchWeather} from './matchday-weather.mjs';
 const KEY='northwest-tennis-2027-v2';
 const PUBLIC=true;
 const defaults={matches:seasonMatches};
@@ -43,11 +44,17 @@ function render({updateRoster=true}={}){
  recordLine.hidden=!record;
  const rows=data.matches.filter(m=>m.team===(shared?'boys':scheduleTeam));
  if(!keepStaticMatches){
-  document.querySelector('#next-match').innerHTML=nextMarkup(next,data.matches,now);
+  const nextNode=document.querySelector('#next-match');
+  const markup=nextMarkup(next,data.matches,now);
+  if(nextNode.dataset.matchdayMarkup!==markup){
+   nextNode.innerHTML=markup;
+   nextNode.dataset.matchdayMarkup=markup;
+  }
   document.querySelector('#match-list').innerHTML=scheduleMarkup(rows);
   document.querySelector('.ticker-track').innerHTML=tickerMarkup(data.matches);
   document.querySelector('.ticker-announcement').textContent=[...document.querySelectorAll('.ticker-group:first-child span')].map(item=>item.textContent).join(' · ');
  }
+ void refreshMatchWeather(document.querySelector('[data-match-weather]'),next,now);
  updateScheduleVisibility();
  revealLinkedMatch();
  renderRecaps();
@@ -247,11 +254,14 @@ function refreshMatchDay(){
  const now=new Date(),shared=schedulesIdentical(data.matches),team=shared?'boys':scheduleTeam;
  const match=matchDayFixture(data.matches,team,now)??nextMatch(data.matches,team,now);
  const next=nextMarkup(match,data.matches,now);
- if(document.querySelector('#next-match').innerHTML!==next){
-  document.querySelector('#next-match').innerHTML=next;
+ const nextNode=document.querySelector('#next-match');
+ if(nextNode.dataset.matchdayMarkup!==next){
+  if(nextNode.innerHTML!==next)nextNode.innerHTML=next;
+  nextNode.dataset.matchdayMarkup=next;
   const appleOnly=calendarPlatform(navigator.userAgent,navigator.userAgentData?.platform??navigator.platform??'')==='google';
   document.querySelectorAll('#next-match [data-calendar-apple]').forEach(link=>link.hidden=appleOnly);
  }
+ void refreshMatchWeather(nextNode.querySelector('[data-match-weather]'),match,now);
 }
 setInterval(refreshMatchDay,60_000);
 document.addEventListener('visibilitychange',refreshMatchDay);

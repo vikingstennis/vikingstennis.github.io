@@ -18,7 +18,7 @@ export function initScrollEffects() {
 
  function measure() {
   heroBottom = hero.getBoundingClientRect().bottom + scrollY;
-  stripBottom = nextMatchStrip.getBoundingClientRect().bottom + scrollY;
+  stripBottom = nextMatchStrip ? nextMatchStrip.getBoundingClientRect().bottom + scrollY : heroBottom;
   documentHeight = document.documentElement.scrollHeight;
   viewportHeight = innerHeight;
   for (const section of sections) section.top = section.element.getBoundingClientRect().top + scrollY;
@@ -26,7 +26,7 @@ export function initScrollEffects() {
  }
 
  function syncTicker() {
-  ticker.classList.toggle('is-offscreen', !tickerVisible || reduced.matches);
+  ticker?.classList.toggle('is-offscreen', !tickerVisible || reduced.matches);
  }
 
  function update() {
@@ -77,7 +77,7 @@ export function initScrollEffects() {
  reduced.addEventListener('change', () => {syncTicker();measure();});
  if ('IntersectionObserver' in window) {
   new IntersectionObserver(([entry]) => {heroVisible=entry.isIntersecting;queue();}).observe(hero);
-  new IntersectionObserver(([entry]) => {tickerVisible = entry.isIntersecting;syncTicker();}).observe(ticker);
+  if(ticker)new IntersectionObserver(([entry]) => {tickerVisible = entry.isIntersecting;syncTicker();}).observe(ticker);
   new IntersectionObserver(([entry]) => {footerVisible = entry.isIntersecting;queue();}).observe(footer);
  }
  // Expanded details, loaded images and font changes can move section boundaries without a window resize.

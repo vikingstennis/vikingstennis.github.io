@@ -741,3 +741,9 @@ header .menu{min-width:44px;min-height:44px;justify-content:center}
 }
 
 #match-list .match-upcoming-layout>:is(.match-place,.match-actions){grid-column:1;grid-row:auto;justify-self:start}
+
+.footer-links>.parent-info-link{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+
+.next-weather { position: relative; min-inline-size: 0; block-size: 2.8em; font-size: 12px; line-height: 1.4; color: #bac8b8; }
+.next-weather [data-match-weather-content] { position: absolute; inset: 0; }
+.next-weather a { text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
