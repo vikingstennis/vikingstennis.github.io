@@ -34,7 +34,7 @@ function sharedResults(match){
  const panels=teams.map((team,i)=>`<section class="team-result-panel" data-result-panel="${team}" ${i?'hidden':''} aria-label="${team==='boys'?'Boys':'Girls'} result">${finalDetails(match,match.teamResults[team])}</section>`).join('');
  return `<div class="shared-results">${controls}${panels}</div>`;
 }
-export function rowMarkup(match){
+export function rowMarkup(match,{graphics=false}={}){
  validateMatchResult(match);
  const matchKey=`${match.team}-${match.matchId??`${match.date}-${match.opponent.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}`}`;
  const slug=matchSlug(match);
@@ -43,14 +43,17 @@ export function rowMarkup(match){
  const outcome=result?result.teamScore>result.opponentScore?'W':'L':'';
  const state=teamStates?`<span class="team-final-states">${teamStates}</span>`:result?`<span class="match-final-state"><strong>FINAL ${result.teamScore}–${result.opponentScore}</strong><span class="result-chip ${outcome==='W'?'win':'loss'}">${outcome}</span></span>`:final?'<span class="match-state-chip">FINAL</span>':changed?`<span class="match-state-chip">${e(match.status==='cancelled'?'CANCELED':match.status.toUpperCase())}</span>`:'';
  const standard=!teamStates&&!result&&!final&&!changed;
- const share=`<div class="match-share-row"><button type="button" class="match-share" data-match-share="${e(slug)}" aria-label="Copy link to this match"><svg data-share-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><svg data-share-check hidden viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></button><span class="match-share-status visually-hidden" role="status" aria-live="polite" aria-atomic="true"></span></div>`;
+ const hasGraphic=graphics===true||graphics instanceof Set&&graphics.has(slug);
+ const graphic=hasGraphic?"<a class=\"match-graphic-link\" href=\"m/SLUG/\" aria-label=\"Match graphic\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"14\" rx=\"2\"/><path d=\"m5 16 4-4 4 4 3-3 3 3\"/><circle cx=\"15\" cy=\"9\" r=\"1\"/></svg></a>".replace('SLUG',e(slug)):'';
+ const share=`<div class="match-share-row${hasGraphic?' has-graphic-actions':''}"><button type="button" class="match-share" data-match-share="${e(slug)}" aria-label="Copy link to this match"><svg data-share-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><svg data-share-check hidden viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></button><span class="match-share-status visually-hidden" role="status" aria-live="polite" aria-atomic="true"></span>${graphic}</div>`;
  const detail=teamStates?sharedResults(match):result?finalDetails(match,result):final?'<div class="match-recap"><h4>Results</h4><p>Results are not available yet.</p></div>':changed?changedDetails(match):upcomingDetails(match,share);
- return `<details id="match-${e(slug)}" class="match-card match-${e(match.status)}" data-match-key="${e(matchKey)}"><summary class="match-card-summary"><span class="match-date-chip"><span>${e(matchFmt(match.date,{month:'short'}).toUpperCase())}</span><strong>${e(matchFmt(match.date,{day:'2-digit'}))}</strong></span><span class="match-card-title"><span class="match-opponent-name">${e(match.opponent)}</span><span class="match-card-meta"><span class="match-venue-chip">${e(match.venue)}</span>${match.matchType==='district'?'<span class="match-verification is-district">District</span>':''}${!final&&!changed&&match.timeStatus==='confirmed'&&match.locationStatus==='confirmed'?`<span class="match-verification is-confirmed">${checkIcon}Confirmed</span>`:''}${result||teamStates?state:''}</span></span><span class="match-card-end">${result||teamStates?'':state}<span class="match-expand-icon">${chevronIcon}</span></span></summary><div class="match-panel"><div class="match-panel-inner">${detail}${standard?'':share}</div></div></details>`;
+ const finalGraphicHeading=!standard&&hasGraphic?'<div class="match-place-heading match-graphic-final-heading"><p class="detail-label">TIME &amp; LOCATION</p>'+share+'</div>':'';
+ return `<details id="match-${e(slug)}" class="match-card match-${e(match.status)}" data-match-key="${e(matchKey)}"><summary class="match-card-summary"><span class="match-date-chip"><span>${e(matchFmt(match.date,{month:'short'}).toUpperCase())}</span><strong>${e(matchFmt(match.date,{day:'2-digit'}))}</strong></span><span class="match-card-title"><span class="match-opponent-name">${e(match.opponent)}</span><span class="match-card-meta"><span class="match-venue-chip">${e(match.venue)}</span>${match.matchType==='district'?'<span class="match-verification is-district">District</span>':''}${!final&&!changed&&match.timeStatus==='confirmed'&&match.locationStatus==='confirmed'?`<span class="match-verification is-confirmed">${checkIcon}Confirmed</span>`:''}${result||teamStates?state:''}</span></span><span class="match-card-end">${result||teamStates?'':state}<span class="match-expand-icon">${chevronIcon}</span></span></summary><div class="match-panel"><div class="match-panel-inner">${finalGraphicHeading}${detail}${standard||hasGraphic?'':share}</div></div></details>`;
 }
 
 /* One markup path for pre-rendered HTML and Sheet refreshes. No rows are
    hidden in the generated HTML: the browser progressively enhances it. */
-export function scheduleMarkup(matches,now=new Date()){
+export function scheduleMarkup(matches,now=new Date(),{graphics=false}={}){
  const ordered=scheduleOrder(matches);
  const upcoming=new Set(upcomingMatches(ordered,ordered[0]?.team,now));
  const hasResults=ordered.some(match=>approvedResult(match)||['boys','girls'].some(team=>match.teamResults?.[team]?.approved===true));
@@ -64,7 +67,7 @@ export function scheduleMarkup(matches,now=new Date()){
   if(!months.has(month))months.set(month,[]);
   months.get(month).push(match);
  }
- const row=(match,group,kind)=>rowMarkup(match).replace('<details ',`<details data-schedule-group="${e(group)}" data-schedule-kind="${kind}" `);
+ const row=(match,group,kind)=>rowMarkup(match,{graphics}).replace('<details ',`<details data-schedule-group="${e(group)}" data-schedule-kind="${kind}" `);
  const sections=[...months].map(([month,rows])=>`<h3 class="schedule-month" data-schedule-heading="${e(month)}">${e(matchFmt(rows[0].date,{month:'long'}).toUpperCase())}</h3>`+rows.map(match=>row(match,month,upcoming.has(match)?'upcoming':'other')).join('')).join('');
  const allButton='<button type="button" class="schedule-more" data-schedule-more aria-controls="match-list" aria-expanded="false" hidden>Show all matches</button>';
  const playedRows=played.length?`<h3 class="schedule-month" data-schedule-heading="played">Played</h3><button type="button" class="schedule-more" data-schedule-played aria-expanded="false" hidden>Played</button>${played.map(match=>row(match,'played','played')).join('')}`:'';

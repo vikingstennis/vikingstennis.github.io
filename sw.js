@@ -1,4 +1,4 @@
-const SHELL='nw-shell-card-cleanup-1';
+const SHELL='nw-shell-match-graphics-1';
 // Preserve the last known schedule while replacing cached CSS and JavaScript.
 const DATA='nw-schedule-season-features-1';
 const ROOT=new URL('./',self.registration.scope);
