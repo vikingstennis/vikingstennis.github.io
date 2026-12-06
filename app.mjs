@@ -111,14 +111,13 @@ function revealLinkedMatch(){
 }
 window.addEventListener('hashchange',revealLinkedMatch);
 function scheduleColumnCount(list){return Math.max(1,getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);}
-// Keep chronological order and independent column stacks. In the compact
-// view, the faded previews are a shared decoration, not part of either stack.
+// Keep two independent card stacks. The compact desktop shelf is
+// measured from the closed summaries, not from the changing panel heights.
 function positionSchedule(){
  const list=document.querySelector('#match-list');
  if(!matchMedia('(min-width:1024px)').matches)return;
  const compact=!showAllMatches&&Boolean(list.querySelector('.match-card.is-peek'));
  const items=[...list.children].filter(item=>item.getClientRects().length);
- // Batch reads before changing any grid positions.
  const measures=items.map(item=>{
   const card=item.classList.contains('match-card'),peek=item.classList.contains('is-peek');
   const height=Math.max(1,Math.ceil(item.getBoundingClientRect().height));
@@ -129,45 +128,55 @@ function positionSchedule(){
   }
   return {item,card,peek,height,closed};
  });
- const sideShift=(list.clientWidth+parseFloat(getComputedStyle(list).columnGap))/4;
- const clearance=Math.max(0,parseFloat(getComputedStyle(list.closest(".schedule")).paddingBottom)-16);
- const next=[1,1],rest=[1,1],placements=[];
- let column=0,peekStart=null,peekBottom=0,borrow=0;
- for(const {item,card,peek,height,closed} of measures){
-  if(card){
-   if(compact&&peek){
-    peekStart??=Math.max(...rest);
-    placements.push([item,String(column+1),peekStart,height,0]);
-    peekBottom=Math.max(peekBottom,peekStart+height);
-   }else{
-    placements.push([item,String(column+1),next[column],height,0]);
-    next[column]+=height+10;
-    rest[column]+=closed+10;
-   }
-   column=1-column;
-   continue;
+ const clearance=Math.max(0,parseFloat(getComputedStyle(list.closest('.schedule')).paddingBottom)-16);
+ const toggleIndex=measures.findIndex(({item})=>item.hasAttribute('data-schedule-more'));
+ const previews=compact&&toggleIndex>=0?measures.slice(0,toggleIndex).filter(m=>m.peek):[];
+ let shelf=0,peekBottom=0;
+ if(previews.length){
+  const resting=[1,1];let col=0;
+  for(const m of measures.slice(0,toggleIndex)){
+   if(m.card){
+    if(!m.peek)resting[col]+=m.closed+10;
+    col=1-col;
+   }else{resting.fill(Math.max(...resting)+m.height+10);col=0;}
   }
-  let row=Math.max(...next),shift=0;
-  if(compact&&item.hasAttribute('data-schedule-more')&&peekStart!==null){
-   const anchor=peekBottom+10;
-   const blocked=next.map(end=>end>anchor+6);
-   if(!blocked.every(Boolean)){
-    row=anchor;
-    if(blocked[0]||blocked[1])shift=blocked[0]?sideShift:-sideShift;
-    // Use the existing schedule gutter before moving the sections below.
-    // Tall results can still grow the section, leaving a safe 16px gap.
-    if(item===items.at(-1))borrow=Math.min(clearance,Math.max(0,Math.max(...next)-10-anchor-height));
-   }
-  }
-  placements.push([item,'1 / -1',row,height,shift]);
-  // Any subsequent section must still clear the real, tallest column.
-  next.fill(Math.max(row+height+10,...next));rest.fill(next[0]);column=0;
+  shelf=Math.max(...resting);
+  peekBottom=shelf+Math.max(...previews.map(m=>m.height));
  }
- list.style.setProperty("--schedule-gutter-use", -borrow+"px");
- for(const [item,col,row,height,shift] of placements){
-  item.style.setProperty('--schedule-column',col);
+ const next=[1,1],visibleEnd=[1,1],covered=[false,false],placements=[];
+ let col=0,borrow=0;
+ for(const [i,m] of measures.entries()){
+  const {item,card,peek,height}=m;
+  if(card){
+   const onShelf=Boolean(shelf&&i<toggleIndex);
+   const row=next[col];
+   if(onShelf&&peek){
+    placements.push([item,String(col+1),shelf,height,covered[col]]);
+    visibleEnd[col]=Math.max(visibleEnd[col],peekBottom+10);
+   }else{
+    const tucked=onShelf&&!item.open&&row+height>shelf;
+    if(onShelf&&(tucked||row+height>shelf))covered[col]=true;
+    // Keep hidden cards in column order for measurements but don't let their
+    // rows enlarge the layout or let their text paint through the faded peek.
+    placements.push([item,String(col+1),tucked?shelf:row,tucked?1:height,tucked]);
+    next[col]+=height+10;
+    if(!tucked)visibleEnd[col]=Math.max(visibleEnd[col],next[col]);
+   }
+   col=1-col;continue;
+  }
+  const atShelf=Boolean(shelf&&i===toggleIndex);
+  const row=atShelf?peekBottom+10:Math.max(...next);
+  if(atShelf&&i===measures.length-1)borrow=Math.min(clearance,Math.max(0,Math.max(...visibleEnd)-10-row-height));
+  placements.push([item,'1 / -1',row,height,false]);
+  next.fill(Math.max(row+height+10,...(atShelf?visibleEnd:next)));
+  visibleEnd.fill(next[0]);col=0;
+ }
+ list.classList.toggle('has-schedule-shelf',Boolean(shelf));
+ list.style.setProperty('--schedule-gutter-use',-borrow+'px');
+ for(const [item,gridColumn,row,height,tucked] of placements){
+  item.style.setProperty('--schedule-column',gridColumn);
   item.style.setProperty('--schedule-row',row+' / span '+height);
-  if(item.hasAttribute('data-schedule-more'))item.style.setProperty('--schedule-toggle-shift',shift+'px');
+  item.classList.toggle('is-schedule-tucked',tucked);
  }
 }
 const scheduleObserver=new ResizeObserver(positionSchedule);

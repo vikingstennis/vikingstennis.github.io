@@ -708,15 +708,11 @@ header .menu{min-width:44px;min-height:44px;justify-content:center}
 @media screen and (min-width:1024px){
  #match-list.independent-columns{grid-auto-rows:1px;row-gap:0}
  #match-list.independent-columns>*{grid-column:var(--schedule-column);grid-row:var(--schedule-row);align-self:start}
- /* Let an open card pass above its own noninteractive peek. The button
-    stays on its row and slides toward the clear column when necessary. */
- #match-list.independent-columns>.match-card.is-peek{z-index:0}
- #match-list.independent-columns>.match-card[open]{z-index:1}
- #match-list.independent-columns>.match-card:has(.calendar-disclosure[open]){z-index:2}
- #match-list.independent-columns>[data-schedule-more]{
-  transform:translateX(var(--schedule-toggle-shift,0px));
-  transition:transform 160ms var(--ease-enter);
- }
+ /* A single centered foreground control; displaced rows cannot paint or
+    receive keyboard focus when they have passed behind its shelf. */
+ #match-list.independent-columns.has-schedule-shelf>.is-schedule-tucked{visibility:hidden}
+ #match-list.independent-columns.has-schedule-shelf>[data-schedule-more]{position:relative;z-index:3;box-shadow:0 0 0 5px var(--cream)}
+ #match-list.independent-columns.has-schedule-shelf>.match-card:has(.calendar-disclosure[open]){z-index:4}
 }
 #match-list .match-upcoming-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 #match-list .match-place>p:nth-child(2){min-height:3.2em;margin:4px 0 0}
