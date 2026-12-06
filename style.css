@@ -601,6 +601,10 @@ header .menu{min-width:44px;min-height:44px;justify-content:center}
  #match-list > .schedule-more { grid-column: 1 / -1; }
 }
 
+@media screen and (min-width: 1024px) {
+ #match-list.independent-columns{margin-block-end:var(--schedule-gutter-use,0px)}
+}
+
 /* Roster: a native scroll region on phones, a two-column grid on wider screens.
    The partial next photo makes the horizontal direction discoverable. */
 .player-grid:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
@@ -704,6 +708,15 @@ header .menu{min-width:44px;min-height:44px;justify-content:center}
 @media screen and (min-width:1024px){
  #match-list.independent-columns{grid-auto-rows:1px;row-gap:0}
  #match-list.independent-columns>*{grid-column:var(--schedule-column);grid-row:var(--schedule-row);align-self:start}
+ /* Let an open card pass above its own noninteractive peek. The button
+    stays on its row and slides toward the clear column when necessary. */
+ #match-list.independent-columns>.match-card.is-peek{z-index:0}
+ #match-list.independent-columns>.match-card[open]{z-index:1}
+ #match-list.independent-columns>.match-card:has(.calendar-disclosure[open]){z-index:2}
+ #match-list.independent-columns>[data-schedule-more]{
+  transform:translateX(var(--schedule-toggle-shift,0px));
+  transition:transform 160ms var(--ease-enter);
+ }
 }
 #match-list .match-upcoming-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 #match-list .match-place>p:nth-child(2){min-height:3.2em;margin:4px 0 0}

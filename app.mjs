@@ -111,21 +111,63 @@ function revealLinkedMatch(){
 }
 window.addEventListener('hashchange',revealLinkedMatch);
 function scheduleColumnCount(list){return Math.max(1,getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);}
-// Keep the chronological DOM order while assigning each column its own vertical positions.
+// Keep chronological order and independent column stacks. In the compact
+// view, the faded previews are a shared decoration, not part of either stack.
 function positionSchedule(){
  const list=document.querySelector('#match-list');
  if(!matchMedia('(min-width:1024px)').matches)return;
- const next=[1,1];
- let column=0;
- for(const item of list.children){
-  if(!item.getClientRects().length)continue;
-  const card=item.classList.contains('match-card');
-  const row=card?next[column]:Math.max(...next);
-  const height=Math.ceil(item.getBoundingClientRect().height);
-  item.style.setProperty('--schedule-column',card?String(column+1):'1 / -1');
-  item.style.setProperty('--schedule-row',row+' / span '+Math.max(1,height));
-  if(card){next[column]=row+height+10;column=1-column;}
-  else{next.fill(row+height+10);column=0;}
+ const compact=!showAllMatches&&Boolean(list.querySelector('.match-card.is-peek'));
+ const items=[...list.children].filter(item=>item.getClientRects().length);
+ // Batch reads before changing any grid positions.
+ const measures=items.map(item=>{
+  const card=item.classList.contains('match-card'),peek=item.classList.contains('is-peek');
+  const height=Math.max(1,Math.ceil(item.getBoundingClientRect().height));
+  let closed=height;
+  if(compact&&card&&!peek&&item.open){
+   const style=getComputedStyle(item),summary=item.querySelector(':scope > summary');
+   closed=Math.ceil(summary.getBoundingClientRect().height+parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth));
+  }
+  return {item,card,peek,height,closed};
+ });
+ const sideShift=(list.clientWidth+parseFloat(getComputedStyle(list).columnGap))/4;
+ const clearance=Math.max(0,parseFloat(getComputedStyle(list.closest(".schedule")).paddingBottom)-16);
+ const next=[1,1],rest=[1,1],placements=[];
+ let column=0,peekStart=null,peekBottom=0,borrow=0;
+ for(const {item,card,peek,height,closed} of measures){
+  if(card){
+   if(compact&&peek){
+    peekStart??=Math.max(...rest);
+    placements.push([item,String(column+1),peekStart,height,0]);
+    peekBottom=Math.max(peekBottom,peekStart+height);
+   }else{
+    placements.push([item,String(column+1),next[column],height,0]);
+    next[column]+=height+10;
+    rest[column]+=closed+10;
+   }
+   column=1-column;
+   continue;
+  }
+  let row=Math.max(...next),shift=0;
+  if(compact&&item.hasAttribute('data-schedule-more')&&peekStart!==null){
+   const anchor=peekBottom+10;
+   const blocked=next.map(end=>end>anchor+6);
+   if(!blocked.every(Boolean)){
+    row=anchor;
+    if(blocked[0]||blocked[1])shift=blocked[0]?sideShift:-sideShift;
+    // Use the existing schedule gutter before moving the sections below.
+    // Tall results can still grow the section, leaving a safe 16px gap.
+    if(item===items.at(-1))borrow=Math.min(clearance,Math.max(0,Math.max(...next)-10-anchor-height));
+   }
+  }
+  placements.push([item,'1 / -1',row,height,shift]);
+  // Any subsequent section must still clear the real, tallest column.
+  next.fill(Math.max(row+height+10,...next));rest.fill(next[0]);column=0;
+ }
+ list.style.setProperty("--schedule-gutter-use", -borrow+"px");
+ for(const [item,col,row,height,shift] of placements){
+  item.style.setProperty('--schedule-column',col);
+  item.style.setProperty('--schedule-row',row+' / span '+height);
+  if(item.hasAttribute('data-schedule-more'))item.style.setProperty('--schedule-toggle-shift',shift+'px');
  }
 }
 const scheduleObserver=new ResizeObserver(positionSchedule);
