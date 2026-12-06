@@ -1,16 +1,14 @@
-const SHELL='nw-shell-matchday-parent-pwa-1';
+const SHELL='nw-shell-card-cleanup-1';
 // Preserve the last known schedule while replacing cached CSS and JavaScript.
 const DATA='nw-schedule-season-features-1';
 const ROOT=new URL('./',self.registration.scope);
 const LAST_GOOD=new URL('offline-schedule.json',ROOT);
 const HOME=new URL('index.html',ROOT);
-const PARENTS=new URL('parents/index.html',ROOT);
 const FILES=[
  '', 'index.html','style.css','app.mjs','model.mjs','schedule.mjs','calendar.mjs','match-markup.mjs',
  'match-result.mjs','season-features.mjs','scroll-effects.mjs','details-motion.mjs','ticker-motion.mjs',
  'sheet-data.mjs','sheet-refresh.mjs','sheet-config.mjs','approval-runtime.mjs','players.mjs',
- 'matchday-weather.mjs','app-install.mjs','app-install.css','manifest.webmanifest',
- 'parents/index.html','parents/parents.css','parents/parents-ui.mjs',
+ 'matchday-weather.mjs','app-install.mjs','app-install.css','card-actions.css','manifest.webmanifest',
  'assets/pwa-icon-192.png','assets/pwa-icon-512.png','assets/pwa-maskable-512.png','assets/pwa-apple-touch-icon.png',
  'assets/northwest-viking-original-192.webp','assets/northwest-viking-original-96.webp',
  'assets/fonts/dm-sans-variable.woff2','assets/fonts/barlow-condensed-500.woff2','assets/fonts/barlow-condensed-600.woff2',
@@ -33,9 +31,10 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET'||url.origin!==ROOT.origin||!url.pathname.startsWith(ROOT.pathname))return;
  if(url.href===LAST_GOOD.href){event.respondWith(caches.match(LAST_GOOD).then(response=>response??new Response('[]',{headers:{'Content-Type':'application/json'}})));return;}
  if(request.mode==='navigate'){
-  const isParent=['parents','parents/','parents/index.html'].some(route=>url.pathname===new URL(route,ROOT).pathname);
-  const fallback=isParent?PARENTS:HOME;
-  event.respondWith(fetch(request).catch(async()=>await caches.match(fallback)??Response.error()));
+  const isHome=[ROOT.pathname,HOME.pathname].includes(url.pathname);
+  // Keep unknown offline routes at the real home URL so relative assets still resolve.
+  // An HTTP error from the server is returned unchanged when online.
+  event.respondWith(fetch(request).catch(async()=>isHome?await caches.match(HOME)??Response.error():Response.redirect(ROOT.href,302)));
   return;
  }
  event.respondWith(caches.match(request,{ignoreSearch:true}).then(response=>response??fetch(request)));

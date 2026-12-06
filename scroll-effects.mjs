@@ -4,8 +4,6 @@ export function initScrollEffects() {
  const nextMatchStrip = document.querySelector('.match-strip');
  const photo = document.querySelector('.hero-photo');
  const ticker = document.querySelector('.ticker');
- const footer = document.querySelector('footer');
- const backToTop = document.querySelector('#back-to-top');
  const links = [...document.querySelectorAll('#nav a[href^="#"]')];
  const sections = links.map(link => ({
   link,
@@ -13,12 +11,11 @@ export function initScrollEffects() {
   top: 0
  })).filter(section => section.element);
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
- let heroBottom = 0, stripBottom = 0, documentHeight = 0, viewportHeight = 0;
- let scheduled = false, barShown = false, heroVisible = true, footerVisible = false, tickerVisible = true;
+ let stripBottom = 0, documentHeight = 0, viewportHeight = 0;
+ let scheduled = false, barShown = false, heroVisible = true, tickerVisible = true;
 
  function measure() {
-  heroBottom = hero.getBoundingClientRect().bottom + scrollY;
-  stripBottom = nextMatchStrip ? nextMatchStrip.getBoundingClientRect().bottom + scrollY : heroBottom;
+  stripBottom = nextMatchStrip ? nextMatchStrip.getBoundingClientRect().bottom + scrollY : hero.getBoundingClientRect().bottom + scrollY;
   documentHeight = document.documentElement.scrollHeight;
   viewportHeight = innerHeight;
   for (const section of sections) section.top = section.element.getBoundingClientRect().top + scrollY;
@@ -43,7 +40,6 @@ export function initScrollEffects() {
   const motionEnabled = !reduced.matches;
   const progress = Math.min(1, y / Math.max(1, documentHeight - viewportHeight));
   header.style.setProperty('--scroll-progress', motionEnabled ? String(progress) : '0');
-  backToTop.classList.toggle('is-visible', y > heroBottom && !footerVisible);
 
   let current = null;
   for (const section of sections) {
@@ -66,11 +62,6 @@ export function initScrollEffects() {
   requestAnimationFrame(update);
  }
 
- backToTop.addEventListener('click', () => {
-  // Keep keyboard focus on a visible control when the floating button disappears.
-  header.querySelector('.brand')?.focus({preventScroll: true});
-  scrollTo({top: 0, behavior: reduced.matches ? 'instant' : 'smooth'});
- });
  addEventListener('scroll', queue, {passive: true});
  addEventListener('resize', measure, {passive: true});
  addEventListener('northwest:layout', measure);
@@ -78,7 +69,6 @@ export function initScrollEffects() {
  if ('IntersectionObserver' in window) {
   new IntersectionObserver(([entry]) => {heroVisible=entry.isIntersecting;queue();}).observe(hero);
   if(ticker)new IntersectionObserver(([entry]) => {tickerVisible = entry.isIntersecting;syncTicker();}).observe(ticker);
-  new IntersectionObserver(([entry]) => {footerVisible = entry.isIntersecting;queue();}).observe(footer);
  }
  // Expanded details, loaded images and font changes can move section boundaries without a window resize.
  if ('ResizeObserver' in window) {

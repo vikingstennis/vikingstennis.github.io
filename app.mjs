@@ -146,6 +146,7 @@ function updateScheduleVisibility(){
   const played=card.dataset.scheduleKind==='played';
   const peeking=peek.has(card)&&!card.open;
   card.hidden=!(card.open||peeking||(played?showPlayedMatches:showAllMatches||preview.has(card)));
+  card.querySelector(':scope > summary').setAttribute('aria-expanded',String(card.open));
   card.classList.toggle('is-peek',peeking);
   card.toggleAttribute('inert',peeking);
   if(peeking)card.setAttribute('aria-hidden','true');else card.removeAttribute('aria-hidden');
@@ -193,20 +194,38 @@ document.querySelector('#match-list').addEventListener('click',event=>{
  if(!showAllMatches&&button.hasAttribute('data-schedule-more'))button.scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'});
  window.dispatchEvent(new Event('northwest:layout'));
 });
+document.querySelector('#match-list').addEventListener('toggle',event=>{
+ const card=event.target;
+ if(card instanceof HTMLDetailsElement&&card.classList.contains('match-card'))card.querySelector(':scope > summary').setAttribute('aria-expanded',String(card.open));
+},true);
+const copyTimers=new WeakMap();
+async function copyMatchURL(url,button){
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);return;}}catch{/* Fall back for browsers without clipboard permission. */}
+ const input=document.createElement('textarea');
+ input.value=url;input.readOnly=true;input.style.cssText='position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none';
+ document.body.append(input);
+ try{input.select();input.setSelectionRange(0,input.value.length);if(!document.execCommand('copy'))throw new Error('Clipboard unavailable');}
+ finally{input.remove();if(button.isConnected)button.focus({preventScroll:true});}
+}
 document.querySelector('#match-list').addEventListener('click',async event=>{
  const button=event.target instanceof Element?event.target.closest('[data-match-share]'):null;
  if(!button)return;
  const slug=button.dataset.matchShare;
  const url=seasonMatches.some(match=>matchSlug(match)===slug)?new URL(`m/${slug}/`,location.origin+'/').href:new URL(`#match-${slug}`,location.origin+'/').href;
+ if(navigator.share&&matchMedia('(pointer: coarse)').matches){
+  try{await navigator.share({url});return;}catch(error){if(error?.name==='AbortError')return;}
+ }
+ const status=button.nextElementSibling;
+ const icon=button.querySelector('[data-share-icon]'),check=button.querySelector('[data-share-check]');
+ clearTimeout(copyTimers.get(button));
+ if(status)status.textContent='';
+ const reset=()=>{delete button.dataset.copied;icon.removeAttribute('hidden');check.setAttribute('hidden','');if(status)status.textContent='';};
  try{
-  if(navigator.share&&matchMedia('(pointer: coarse)').matches){await navigator.share({url});return;}
-  await navigator.clipboard.writeText(url);
-  const status=button.nextElementSibling;
-  const label=button.querySelector('[data-share-label]');
-  if(status)status.textContent='Copied';
-  if(label)label.textContent='Copied';
-  setTimeout(()=>{if(button.isConnected){if(label)label.textContent='Copy link';if(status)status.textContent='';}},2200);
- }catch(error){if(error?.name!=='AbortError')button.nextElementSibling.textContent='Could not copy link';}
+  await copyMatchURL(url,button);
+  button.dataset.copied='true';icon.setAttribute('hidden','');check.removeAttribute('hidden');
+  if(status)status.textContent='Link copied';
+  copyTimers.set(button,setTimeout(reset,1500));
+ }catch{reset();if(status)status.textContent='Could not copy link';}
 });
 document.querySelector('#print-schedule').addEventListener('click',()=>window.print());
 let scheduleResizeFrame=0;

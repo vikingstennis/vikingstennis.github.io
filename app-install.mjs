@@ -45,9 +45,4 @@ function setupHint(){
  mobile.addEventListener('change',mount);
  mount();
 }
-if(typeof document!=='undefined'&&document.documentElement.dataset.public==='true'){
- setupHint();
- // The schedule registers its own worker and writes the last good schedule to it.
- if(document.documentElement.dataset.page==='parents'&&'serviceWorker'in navigator)
-  navigator.serviceWorker.register(new URL('./sw.js',import.meta.url)).catch(()=>{});
-}
+if(typeof document!=='undefined'&&document.documentElement.dataset.public==='true')setupHint();
