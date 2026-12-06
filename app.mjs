@@ -14,7 +14,7 @@ import {seasonRecord,matchDayFixture,matchSlug} from './season-features.mjs';
 import {refreshMatchWeather} from './matchday-weather.mjs';
 const KEY='northwest-tennis-2027-v2';
 const PUBLIC=true;
-const builtGraphicSlugs=PUBLIC?new Set(seasonMatches.map(matchSlug)):false;
+const headingExtra=null;
 const defaults={matches:seasonMatches};
 let data=structuredClone(defaults),rosterTeam='boys',scheduleTeam='boys';
 
@@ -51,7 +51,7 @@ function render({updateRoster=true}={}){
    nextNode.innerHTML=markup;
    nextNode.dataset.matchdayMarkup=markup;
   }
-  document.querySelector('#match-list').innerHTML=scheduleMarkup(rows,now,{graphics:builtGraphicSlugs});
+  document.querySelector('#match-list').innerHTML=scheduleMarkup(rows,now,{headingExtra,shareHeadingForAll:PUBLIC});
   document.querySelector('.ticker-track').innerHTML=tickerMarkup(data.matches);
   document.querySelector('.ticker-announcement').textContent=[...document.querySelectorAll('.ticker-group:first-child span')].map(item=>item.textContent).join(' · ');
  }

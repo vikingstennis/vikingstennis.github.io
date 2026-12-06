@@ -81,9 +81,4 @@
  overflow-wrap:anywhere;
 }
 
-/* Quiet icons share the heading, never the Directions and calendar row. */
-#match-list .match-share-row.has-graphic-actions { display:inline-flex; align-items:center; gap:2px; }
-#match-list .match-graphic-link { display:inline-grid; place-items:center; width:44px; height:44px; flex:none; border-radius:6px; color:var(--green); }
-#match-list .match-graphic-link:hover { background:var(--cream); }
-#match-list .match-graphic-link svg { width:18px; height:18px; }
-#match-list .match-graphic-final-heading { margin-block-end:8px; }
+#match-list .match-share-result-heading { margin-block-end:8px; }
