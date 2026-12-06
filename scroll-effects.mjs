@@ -29,8 +29,8 @@ export function initScrollEffects() {
  function update() {
   scheduled = false;
   const y = Math.max(0, scrollY);
-  // A 24px dead band keeps tiny reverse scrolls from restarting the entrance.
-  // Wait until Next Match is clear; drop the bar before that strip re-enters.
+   
+   
   const reveal = y >= stripBottom + (barShown ? 4 : 28);
   if (reveal !== barShown) {
    barShown = reveal;
@@ -45,7 +45,7 @@ export function initScrollEffects() {
   for (const section of sections) {
    if (!section.link.hidden && y + Math.min(180, viewportHeight * .32) >= section.top) current = section;
   }
-  // Current location is navigation information, not a motion effect.
+   
   for (const section of sections) {
    if (section === current) section.link.setAttribute('aria-current', 'location');
    else section.link.removeAttribute('aria-current');
@@ -70,7 +70,7 @@ export function initScrollEffects() {
   new IntersectionObserver(([entry]) => {heroVisible=entry.isIntersecting;queue();}).observe(hero);
   if(ticker)new IntersectionObserver(([entry]) => {tickerVisible = entry.isIntersecting;syncTicker();}).observe(ticker);
  }
- // Expanded details, loaded images and font changes can move section boundaries without a window resize.
+  
  if ('ResizeObserver' in window) {
   const observer = new ResizeObserver(measure);
   observer.observe(document.body);

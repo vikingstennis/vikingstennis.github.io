@@ -50,8 +50,8 @@ export function rowMarkup(match,{headingExtra,shareHeadingForAll=false}={}){
  return `<details id="match-${e(slug)}" class="match-card match-${e(match.status)}" data-match-key="${e(matchKey)}"><summary class="match-card-summary"><span class="match-date-chip"><span>${e(matchFmt(match.date,{month:'short'}).toUpperCase())}</span><strong>${e(matchFmt(match.date,{day:'2-digit'}))}</strong></span><span class="match-card-title"><span class="match-opponent-name">${e(match.opponent)}</span><span class="match-card-meta"><span class="match-venue-chip">${e(match.venue)}</span>${match.matchType==='district'?'<span class="match-verification is-district">District</span>':''}${!final&&!changed&&match.timeStatus==='confirmed'&&match.locationStatus==='confirmed'?`<span class="match-verification is-confirmed">${checkIcon}Confirmed</span>`:''}${result||teamStates?state:''}</span></span><span class="match-card-end">${result||teamStates?'':state}<span class="match-expand-icon">${chevronIcon}</span></span></summary><div class="match-panel"><div class="match-panel-inner">${extraShareHeading}${detail}${standard||shareHeadingForAll?'':share}</div></div></details>`;
 }
 
-/* One markup path for pre-rendered HTML and Sheet refreshes. No rows are
-   hidden in the generated HTML: the browser progressively enhances it. */
+
+
 export function scheduleMarkup(matches,now=new Date(),{headingExtra,shareHeadingForAll=false}={}){
  const ordered=scheduleOrder(matches);
  const upcoming=new Set(upcomingMatches(ordered,ordered[0]?.team,now));
@@ -75,8 +75,8 @@ export function scheduleMarkup(matches,now=new Date(),{headingExtra,shareHeading
  return sections+allButton+playedRows+printTable;
 }
 
-/* Recaps use approved result data only. Shared fixtures may carry both teams
-   on each record, so deduplicate by fixture and team before rendering. */
+
+
 export function recapMarkup(matches,showScores){
  if(!showScores)return '';
  const seen=new Set(),entries=[];

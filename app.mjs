@@ -7,7 +7,7 @@ import {initScrollEffects} from './scroll-effects.mjs';
 import {initTickerMotion} from './ticker-motion.mjs';
 import {initDetailsMotion} from './details-motion.mjs';
 import {SHEET_CSV_URLS} from './sheet-config.mjs';
-import {configuredURLs,createSheetLoader,browserStorage,reportToConsole} from './sheet-data.mjs';
+import {configuredURLs,createSheetLoader,browserStorage} from './sheet-data.mjs';
 import {createSheetRefresh} from './sheet-refresh.mjs';
 import {SHOW_SCORES} from './approval-runtime.mjs';
 import {seasonRecord,matchDayFixture,matchSlug} from './season-features.mjs';
@@ -18,9 +18,8 @@ const headingExtra=null;
 const defaults={matches:seasonMatches};
 let data=structuredClone(defaults),rosterTeam='boys',scheduleTeam='boys';
 
-const debug=new URLSearchParams(location.search).get('debug')==='1';
-// Show the saved last-good copy first. In the public build with none, leave the pre-rendered match HTML alone instead of rewriting it (the private preview has empty containers, so it always renders).
-const sheetLoader=configuredURLs(SHEET_CSV_URLS)?createSheetLoader(SHEET_CSV_URLS,{storage:browserStorage(),onReport:report=>reportToConsole(report,debug)}):null;
+ 
+const sheetLoader=configuredURLs(SHEET_CSV_URLS)?createSheetLoader(SHEET_CSV_URLS,{storage:browserStorage()}):null;
 const cachedMatches=PUBLIC?(sheetLoader?.cached()??null):null;
 let keepStaticMatches=PUBLIC&&!cachedMatches;
 function prepareMatches(matches){
@@ -111,8 +110,8 @@ function revealLinkedMatch(){
 }
 window.addEventListener('hashchange',revealLinkedMatch);
 function scheduleColumnCount(list){return Math.max(1,getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);}
-// Keep two independent card stacks. The compact desktop shelf is
-// measured from the closed summaries, not from the changing panel heights.
+ 
+ 
 function positionSchedule(){
  const list=document.querySelector('#match-list');
  if(!matchMedia('(min-width:1024px)').matches)return;
@@ -156,8 +155,8 @@ function positionSchedule(){
    }else{
     const tucked=onShelf&&!item.open&&row+height>shelf;
     if(onShelf&&(tucked||row+height>shelf))covered[col]=true;
-    // Keep hidden cards in column order for measurements but don't let their
-    // rows enlarge the layout or let their text paint through the faded peek.
+     
+     
     placements.push([item,String(col+1),tucked?shelf:row,tucked?1:height,tucked]);
     next[col]+=height+10;
     if(!tucked)visibleEnd[col]=Math.max(visibleEnd[col],next[col]);
@@ -185,9 +184,9 @@ function updateScheduleVisibility(){
  const cards=[...list.querySelectorAll(':scope > .match-card')];
  const active=cards.filter(card=>card.dataset.scheduleKind!=='played');
  const upcoming=active.filter(card=>card.dataset.scheduleKind==='upcoming');
- // Show a few cards in full and let the start of the next row peek out, faded,
- // underneath. When none remain upcoming, keep changed fixtures accessible
- // rather than displaying a completely empty schedule.
+  
+  
+  
  const base=upcoming.length?upcoming:active;
  scheduleColumns=scheduleColumnCount(list);
  const full=scheduleColumns>1?6:5;
@@ -237,7 +236,7 @@ document.querySelector('#match-list').addEventListener('click',event=>{
   if(!showPlayedMatches)for(const card of document.querySelectorAll('#match-list [data-schedule-kind="played"][open]'))card.open=false;
  }
  updateScheduleVisibility();
- // Newly shown cards drop in one after another.
+  
  if(!calm)[...document.querySelectorAll('#match-list > .match-card')].filter(card=>!card.hidden&&!shown.has(card)).forEach((card,index)=>{
   card.style.setProperty('--i',String(Math.min(index,10)));
   card.classList.add('is-entering');
@@ -252,7 +251,7 @@ document.querySelector('#match-list').addEventListener('toggle',event=>{
 },true);
 const copyTimers=new WeakMap();
 async function copyMatchURL(url,button){
- try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);return;}}catch{/* Fall back for browsers without clipboard permission. */}
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);return;}}catch{ }
  const input=document.createElement('textarea');
  input.value=url;input.readOnly=true;input.style.cssText='position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none';
  document.body.append(input);
@@ -377,7 +376,6 @@ if(sheetLoader){
   const matches=await response.json();
   if(Array.isArray(matches)&&matches.length)applySheetMatches(matches);
  }).catch(()=>{});
- if(debug)console.info('[sheet] startup source:',cachedMatches?'saved last-good copy':'built-in schedule (page HTML left as is)');
  const refresh=createSheetRefresh(data.matches,()=>sheetLoader.load(),applySheetMatches);
  const check=()=>{if(!document.hidden)void refresh.check();};
  check();

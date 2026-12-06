@@ -1,5 +1,5 @@
-// Native details remain usable without JavaScript. When WAAPI is available,
-// keep content mounted through exit motion and cancel/reverse an in-flight toggle.
+ 
+ 
 const states=new WeakMap();
 const enter={duration:210,easing:'cubic-bezier(0.22,1,0.36,1)'};
 const exit={duration:150,easing:'cubic-bezier(0.4,0,0.2,1)'};
@@ -48,8 +48,8 @@ function animateMenu(details,want){
 
 function setExpanded(details,want){
  if(details.classList.contains('season-calendar')){details.open=want;return;}
- // iPhone WebKit can lose a repeated tap while a calendar menu's WAAPI exit settles.
- // Keep this small menu immediate on touch; the enclosing match card still animates.
+  
+  
  if(details.classList.contains('calendar-disclosure')&&matchMedia('(pointer: coarse)').matches){finishInstant(details,want);return;}
  if(!supportsMotion()){details.open=want;return;}
  const state=stateFor(details);

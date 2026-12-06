@@ -1,4 +1,4 @@
-/* Schedule-card actions only; the Next Match and season controls keep their layouts. */
+
 #match-list .match-upcoming-layout {
  display:grid;
  grid-template-columns:minmax(0,1fr);
@@ -18,7 +18,7 @@
  min-height:44px;
 }
 #match-list .match-place>p.match-place-text {
- /* Hold two lines at every width so shorter venue names never move the buttons. */
+ 
  min-height:2.6em;
  margin:0;
  font:500 15px/1.3 var(--body);
@@ -61,7 +61,7 @@
  display:block;
 }
 #match-list .match-actions .calendar-options {
- /* The menu expands inside this card instead of floating over another card. */
+ 
  position:static;
  z-index:auto;
  min-width:0;

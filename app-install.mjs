@@ -1,4 +1,4 @@
-// Kept separate from the schedule application so the static parent page can use it.
+ 
 export const INSTALL_HINT_KEY='nw-install-hint-1';
 export const MOBILE_INSTALL_QUERY='(max-width: 700px) and (any-pointer: coarse)';
 export function installInstructions(platform){
@@ -10,7 +10,7 @@ function setupHint(){
  const mobile=matchMedia(MOBILE_INSTALL_QUERY);
  const standalone=matchMedia('(display-mode: standalone)');
  let seen=false,hint;
- try{seen=Boolean(localStorage.getItem(INSTALL_HINT_KEY));}catch{/* storage is optional */}
+ try{seen=Boolean(localStorage.getItem(INSTALL_HINT_KEY));}catch{ }
  if(seen)return;
  const mount=()=>{
   if(hint||seen||!mobile.matches||standalone.matches||navigator.standalone===true)return;
@@ -31,7 +31,7 @@ function setupHint(){
   dismiss.type='button';
   dismiss.textContent='Dismiss';
   dismiss.addEventListener('click',()=>{
-   try{localStorage.setItem(INSTALL_HINT_KEY,'dismissed');}catch{/* storage is optional */}
+   try{localStorage.setItem(INSTALL_HINT_KEY,'dismissed');}catch{ }
    if(document.activeElement===dismiss)footer.querySelector('a[href]')?.focus();
    aside.remove();
   },{once:true});
@@ -39,7 +39,7 @@ function setupHint(){
   footer.before(aside);
   hint=aside;
   seen=true;
-  try{localStorage.setItem(INSTALL_HINT_KEY,'seen');}catch{/* storage is optional */}
+  try{localStorage.setItem(INSTALL_HINT_KEY,'seen');}catch{ }
   mobile.removeEventListener('change',mount);
  };
  mobile.addEventListener('change',mount);

@@ -34,7 +34,7 @@ export function startUTC(match){
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`===requested;
  });
  if(!candidates.length)throw new Error('Nonexistent Chicago local time');
- // In the fall overlap, use the first (daylight) occurrence consistently.
+  
  return candidates[0];
 }
 export function eventTitle(match){return `Northwest Tennis ${match.venue==='Away'?'at':'vs.'} ${match.opponent}${match.timeStatus==='tentative'||match.locationStatus==='tentative'?' (tentative)':''}`;}

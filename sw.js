@@ -1,5 +1,5 @@
-const SHELL='nw-shell-schedule-shelf-2';
-// Preserve the last known schedule while replacing cached CSS and JavaScript.
+const SHELL='nw-shell-site-3';
+ 
 const DATA='nw-schedule-season-features-1';
 const ROOT=new URL('./',self.registration.scope);
 const LAST_GOOD=new URL('offline-schedule.json',ROOT);
@@ -27,13 +27,13 @@ self.addEventListener('message',event=>{
 });
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
- // In particular, never intercept any Open-Meteo fetch or cache its response.
+  
  if(request.method!=='GET'||url.origin!==ROOT.origin||!url.pathname.startsWith(ROOT.pathname))return;
  if(url.href===LAST_GOOD.href){event.respondWith(caches.match(LAST_GOOD).then(response=>response??new Response('[]',{headers:{'Content-Type':'application/json'}})));return;}
  if(request.mode==='navigate'){
   const isHome=[ROOT.pathname,HOME.pathname].includes(url.pathname);
-  // Keep unknown offline routes at the real home URL so relative assets still resolve.
-  // An HTTP error from the server is returned unchanged when online.
+   
+   
   event.respondWith(fetch(request).catch(async()=>isHome?await caches.match(HOME)??Response.error():Response.redirect(ROOT.href,302)));
   return;
  }

@@ -18,7 +18,7 @@ function forecastTarget(match,now){
  if(days===null||days<0||days>3||(days===0&&!matchDayState(match,now)))return null;
  const {latitude,longitude}=match;
  if(!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180)return null;
- // Match timestamps are Chicago local; selecting the forecast in UTC also handles DST changes.
+  
  const hour=startUTC(match).toISOString().slice(0,13)+':00';
  return {latitude,longitude,hour};
 }

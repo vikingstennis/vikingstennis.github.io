@@ -10,8 +10,8 @@ const headers={
 const maxBytes=512000,maxRows=300,maxCell=3000;
 const dateOK=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;};
 const stampOK=s=>!s||(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(s)&&Number.isFinite(Date.parse(s)));
-// Every sheet string is HTML-escaped or URL-encoded when rendered (match-markup.mjs), so text that merely starts with = + - @ is harmless.
-// Still refuse hidden characters, oversized cells and script-like prefixes.
+ 
+ 
 const safe=s=>typeof s==='string'&&s.length<=maxCell&&!/[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/u.test(s)&&!/^(?:javascript:|data:)/i.test(s.trim());
 const small=(s,n)=>safe(s)&&s.length<=n;
 const score=s=>/^\d{1,2}$/.test(s)&&Number(s)<=20;
@@ -37,7 +37,7 @@ export function parseCSV(text){
   }else if(c===','){row.push(cell);cell='';}
   else if(c==='\n'||c==='\r'){row.push(cell);rows.push(row);row=[];cell='';if(c==='\r'&&text[i+1]==='\n')i++;}
   else cell+=c;
-  // Keep parsing a bounded file so one oversized cell drops only its row.
+   
  }
  if(quoted)throw new Error('Malformed CSV');
  if(cell||row.length||afterQuote){row.push(cell);rows.push(row);}
@@ -56,7 +56,7 @@ export function csvObjects(text,kind,stats){
  return out;
 }
 const stampMs=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?t:0;};
-// A repeated key keeps ONE row: the newest last_updated, otherwise the LAST row in the file.
+ 
 function unique(rows,makeKey,stampOf,stats){
  const seen=new Map();
  for(const row of rows){
@@ -109,7 +109,7 @@ export function buildSheetMatches(csv,report){
    const detail={approved:true,teamScore:Number(r.northwest_score),opponentScore:Number(r.opponent_score),lines:lines.filter(x=>x.match_id===m.matchId&&x.team===t&&x.approved==='TRUE').map(x=>({type:x.line_type,number:Number(x.line_number),setScores:x.set_scores,outcome:x.result}))};
    if(r.recap_approved==='TRUE'&&r.recap_text)detail.recap=r.recap_text;
    if(r.last_updated)detail.lastUpdated=r.last_updated;
-   try{validateMatchResult({...m,status:'final',result:detail});approvedResults[t]=detail;}catch{/* Drop invalid result only. */}
+   try{validateMatchResult({...m,status:'final',result:detail});approvedResults[t]=detail;}catch{ }
   }
   if(Object.keys(approvedResults).length){m.teamResults=approvedResults;m.status='final';}
   return m;
@@ -125,20 +125,20 @@ export function configuredURLs(urls){
  });
 }
 
-// ---- Loading: per-tab fetch, last-good copy, never go backwards -------------------------------------------
+ 
 const KINDS=['fixtures','results','lines'];
 const storeKey=kind=>`nwtennis.sheet.v1.${kind}`;
 const emptyCSV=kind=>headers[kind].join(',')+'\n';
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-// Order-independent fingerprint of a tab's rows, and the newest last_updated in it (0 when the tab has none).
+ 
 const fingerprint=rows=>JSON.stringify(rows.map(r=>JSON.stringify(Object.entries(r).sort(([a],[b])=>a<b?-1:1))).sort());
 const newestStamp=rows=>rows.reduce((max,r)=>Math.max(max,stampMs(r.last_updated)),0);
 const describe=(kind,text)=>{const rows=csvObjects(text,kind);return {text,sig:fingerprint(rows),stamp:newestStamp(rows)};};
 
-// Decide whether a freshly fetched copy of one tab replaces the accepted one.
-//  - nothing accepted yet: take it; same content: nothing to do
-//  - strictly newer last_updated: take it at once
-//  - anything else that differs (older, equal or no timestamps): only after two consecutive identical fetches
+ 
+ 
+ 
+ 
 export function decideTab(prev,fresh,pending){
  if(!prev)return {accept:true,pending:null};
  if(prev.sig===fresh.sig)return {accept:false,same:true,pending:null};
@@ -160,7 +160,7 @@ export function createSheetLoader(urls,{fetcher=globalThis.fetch,storage=null,ti
   for(const kind of KINDS){
    const raw=store('getItem',storeKey(kind));
    if(!raw)continue;
-   try{const saved=JSON.parse(raw);if(typeof saved?.text==='string')accepted[kind]=describe(kind,saved.text);}catch{/* ignore a corrupted copy */}
+   try{const saved=JSON.parse(raw);if(typeof saved?.text==='string')accepted[kind]=describe(kind,saved.text);}catch{ }
   }
  }
  const textsFrom=set=>Object.fromEntries(KINDS.map(kind=>[kind,set[kind]?.text??emptyCSV(kind)]));
@@ -181,7 +181,7 @@ export function createSheetLoader(urls,{fetcher=globalThis.fetch,storage=null,ti
   throw lastError;
  }
  return {
-  // Matches built from the saved last-good copy (synchronous), or null when there is none.
+   
   cached(){
    hydrate();
    if(!accepted.fixtures)return null;
@@ -216,21 +216,15 @@ export function createSheetLoader(urls,{fetcher=globalThis.fetch,storage=null,ti
       if(accepted.fixtures){try{matches=buildSheetMatches(textsFrom(accepted),report);}catch{matches=null;}}
      }
     }
-    try{onReport?.(report);}catch{/* diagnostics must never break the page */}
+    try{onReport?.(report);}catch{ }
     return matches;
    }catch{return null;}
   }
  };
 }
 
-export function reportToConsole(report,debug=false){
- const tabs=KINDS.map(kind=>({kind,...report[kind],source:report.sources?.[kind]}));
- const trouble=tabs.some(t=>t.invalid||t.skipped||t.duplicates||/last-good|none/.test(t.source||''))||report.rejected;
- if(debug)console.info('[sheet]',Object.fromEntries(tabs.map(t=>[t.kind,t.source??'not fetched'])));
- if(trouble)console.warn('[sheet] '+tabs.map(t=>`${t.kind}: ${t.invalid??0} invalid, ${t.skipped??0} skipped, ${t.duplicates??0} duplicate${t.duplicateKeys?.length?' ('+t.duplicateKeys.join(', ')+')':''}, source ${t.source??'n/a'}`).join(' | ')+(report.rejected?` | ${report.rejected}`:''));
-}
 
-// Backwards-compatible one-shot loader (no saved copy between calls).
+ 
 export function loadSheetMatches(urls,fetcher=globalThis.fetch,options={}){
  return createSheetLoader(urls,{fetcher,...options}).load();
 }
